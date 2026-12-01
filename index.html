@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f7a4d">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Compras</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root{
+  --bg:#f6f7f5; --card:#fff; --tx:#1b1f1c; --mut:#69716b; --ln:#e3e6e2;
+  --pri:#1f7a4d; --pri-tx:#fff; --pri-soft:#e3f1e9; --warn:#b26a00; --err:#b3261e; --up:#b3261e; --down:#1f7a4d;
+  --r:12px; --sh:0 1px 2px rgba(0,0,0,.06),0 2px 8px rgba(0,0,0,.05);
+  --ed-w:440px; --top-h:56px;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#121513;--card:#1b1f1c;--tx:#e8ebe8;--mut:#9aa39c;--ln:#2c322e;--pri:#3fb27a;--pri-tx:#08140d;--pri-soft:#1d3327;--up:#ff8a80;--down:#6fd6a0}
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx);-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--ln);background:var(--card);border-radius:10px;padding:.5em .85em}
+button.primary{background:var(--pri);color:var(--pri-tx);border-color:var(--pri)}
+button.danger{color:var(--err);border-color:color-mix(in srgb,var(--err) 40%,var(--ln))}
+button.icon{border:none;background:none;font-size:1.25rem;padding:.35em .5em}
+button:disabled{opacity:.45;cursor:default}
+input,select,textarea{width:100%;padding:.55em .7em;border:1px solid var(--ln);border-radius:10px;background:var(--card)}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--pri);outline-offset:1px}
+kbd{font:11px ui-monospace,monospace;border:1px solid var(--ln);border-bottom-width:2px;border-radius:5px;padding:0 .35em;opacity:.75}
+[hidden]{display:none!important}
+
+/* ---------- topo ---------- */
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:.6rem;height:var(--top-h);padding:0 .8rem;padding-top:env(safe-area-inset-top);background:var(--card);border-bottom:1px solid var(--ln)}
+.brand{font-weight:700;white-space:nowrap}
+.tabs{display:flex;gap:.3rem}
+.tabs button{border:none;background:none;padding:.45em .8em;border-radius:999px;color:var(--mut)}
+.tabs button.on{background:var(--pri-soft);color:var(--pri);font-weight:600}
+.badge{display:inline-block;min-width:1.4em;padding:0 .4em;border-radius:999px;background:var(--pri);color:var(--pri-tx);font-size:.75em;text-align:center}
+.search{flex:1;min-width:0}
+.search input{background:var(--bg)}
+.sync{font-size:.78rem;white-space:nowrap;color:var(--mut);display:flex;align-items:center;gap:.3em}
+.sync::before{content:"";width:.6em;height:.6em;border-radius:50%;background:var(--mut)}
+.sync.ok::before{background:var(--pri)} .sync.busy::before{background:var(--warn);animation:pulse 1s infinite}
+.sync.err::before{background:var(--err)} .sync.off::before{background:var(--mut)}
+@keyframes pulse{50%{opacity:.3}}
+
+.filtros{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.6rem .8rem;border-bottom:1px solid var(--ln);background:var(--bg)}
+.filtros select{width:auto;min-width:11rem}
+.filtros label{display:flex;align-items:center;gap:.3rem;color:var(--mut);font-size:.9rem}
+.filtros input[type=number]{width:6rem}
+.filtros .chk input{width:auto}
+
+/* ---------- lista ---------- */
+main{padding:.4rem .6rem 9rem;max-width:1100px}
+.grp{margin:1rem .3rem .35rem;font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+.row{display:flex;align-items:center;gap:.7rem;padding:.5rem .6rem;margin:.25rem 0;background:var(--card);border:1px solid var(--ln);border-radius:var(--r);box-shadow:var(--sh)}
+.row.sel{outline:2px solid var(--pri)}
+.row.incart{opacity:.55}
+.row.incart .nome{text-decoration:line-through}
+.thumb{flex:none;width:52px;height:52px;border-radius:10px;background:var(--bg) center/cover no-repeat;display:grid;place-items:center;font-size:1.3rem;cursor:zoom-in}
+.info{flex:1;min-width:0;cursor:pointer}
+.nome{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{font-size:.84rem;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.evo{font-size:.78rem;margin-left:.2em} .evo.up{color:var(--up)} .evo.down{color:var(--down)}
+.qty{display:flex;align-items:center;gap:.15rem}
+.qty button{width:2.2rem;height:2.2rem;padding:0;border-radius:50%;font-size:1.1rem}
+.qty span{min-width:2.2rem;text-align:center;font-weight:600}
+.cart{width:2.6rem;height:2.6rem;padding:0;border-radius:50%;font-size:1.2rem;border-width:2px}
+.row.incart .cart{background:var(--pri);color:var(--pri-tx);border-color:var(--pri)}
+.empty{text-align:center;color:var(--mut);padding:3rem 1rem}
+
+/* ---------- barra do carrinho ---------- */
+#cartbar{position:fixed;left:0;right:0;bottom:0;z-index:15;display:flex;align-items:center;gap:.6rem;padding:.6rem .9rem;padding-bottom:calc(.6rem + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--ln)}
+#cartbar .sp{flex:1}
+#cart-total{font-size:.9rem}
+
+/* ---------- editor ---------- */
+#editor{position:fixed;z-index:30;background:var(--card);display:flex;flex-direction:column}
+#editor form{display:flex;flex-direction:column;height:100%}
+#editor header{display:flex;align-items:center;gap:.5rem;padding:.7rem .9rem;border-bottom:1px solid var(--ln)}
+#editor header h2{flex:1;margin:0;font-size:1.05rem}
+.ed-body{flex:1;overflow:auto;padding:.9rem;display:flex;flex-direction:column;gap:.8rem}
+.ed-body label{display:flex;flex-direction:column;gap:.25rem;font-size:.85rem;color:var(--mut)}
+.ed-body label input,.ed-body label textarea{color:var(--tx);font-size:1rem}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
+fieldset{border:1px solid var(--ln);border-radius:var(--r);padding:.5rem .7rem .7rem;margin:0}
+legend{font-size:.85rem;color:var(--mut);padding:0 .3rem}
+.chips{display:flex;flex-wrap:wrap;gap:.35rem}
+.chips label{flex-direction:row;align-items:center;gap:.3rem;padding:.25em .7em;border:1px solid var(--ln);border-radius:999px;font-size:.85rem;color:var(--tx);cursor:pointer}
+.chips input{width:auto;margin:0}
+.chips label:has(input:checked){background:var(--pri-soft);border-color:var(--pri);color:var(--pri)}
+.foto-drop{position:relative;min-height:170px;border:2px dashed var(--ln);border-radius:var(--r);display:grid;place-items:center;text-align:center;color:var(--mut);font-size:.9rem;padding:.6rem;cursor:pointer;overflow:hidden}
+.foto-drop.drag{border-color:var(--pri);background:var(--pri-soft)}
+.foto-drop img{max-width:100%;max-height:260px;border-radius:8px;display:block}
+.foto-actions{display:flex;gap:.5rem}
+.preco-box{border:1px solid var(--ln);border-radius:var(--r);padding:.7rem;display:flex;flex-direction:column;gap:.5rem}
+.preco-box .line{display:flex;gap:.5rem}
+.preco-box ol{margin:0;padding-left:1.2rem;max-height:9rem;overflow:auto;font-size:.85rem;color:var(--mut)}
+#editor footer{display:flex;gap:.5rem;align-items:center;padding:.7rem .9rem;padding-bottom:calc(.7rem + env(safe-area-inset-bottom));border-top:1px solid var(--ln)}
+#editor footer .sp{flex:1}
+
+/* ---------- diálogos ---------- */
+dialog{border:none;border-radius:16px;background:var(--card);color:var(--tx);padding:1.1rem;max-width:min(94vw,440px);box-shadow:0 10px 40px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog h2{margin:.1rem 0 .8rem;font-size:1.1rem}
+#menu .stack{display:flex;flex-direction:column;gap:.45rem}
+#menu .info{font-size:.82rem;color:var(--mut);margin:0 0 .6rem;line-height:1.5}
+#viewer{padding:0;max-width:96vw;background:#000}
+#viewer img{display:block;max-width:96vw;max-height:88vh}
+#help table{border-collapse:collapse;font-size:.9rem} #help td{padding:.25rem .5rem}
+#toast{position:fixed;left:50%;bottom:5.5rem;transform:translateX(-50%);z-index:50;background:#222;color:#fff;padding:.55rem .9rem;border-radius:10px;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+#toast.on{opacity:1}
+#update{position:fixed;top:calc(var(--top-h) + .5rem);left:50%;transform:translateX(-50%);z-index:40;background:var(--pri);color:var(--pri-tx);padding:.5rem .6rem .5rem 1rem;border-radius:999px;display:flex;gap:.6rem;align-items:center;box-shadow:var(--sh)}
+#update button{border:none;border-radius:999px;padding:.3em .8em}
+
+/* ---------- setup ---------- */
+#setup{max-width:440px;margin:8vh auto;padding:1.4rem;background:var(--card);border-radius:16px;box-shadow:var(--sh)}
+#setup form{display:flex;flex-direction:column;gap:.7rem}
+#setup label{display:flex;flex-direction:column;gap:.25rem;font-size:.85rem;color:var(--mut)}
+#setup .err{color:var(--err);font-size:.9rem}
+
+/* ---------- desktop vs mobile ---------- */
+.mob{display:none}
+@media (min-width:900px){
+  #editor{top:0;right:0;bottom:0;width:var(--ed-w);border-left:1px solid var(--ln);box-shadow:-4px 0 20px rgba(0,0,0,.06)}
+  body.editing main,body.editing #cartbar{margin-right:var(--ed-w)}
+  main{margin:0 auto}
+}
+@media (max-width:899px){
+  .desk{display:none!important}
+  .mob{display:flex}
+  .top{gap:.3rem;padding:0 .5rem}
+  .brand{font-size:0;width:0;overflow:hidden}
+  .sync span{display:none}
+  .filtros{display:none}
+  .filtros.open{display:flex}
+  .filtros select{flex:1 1 100%}
+  #editor{inset:0}
+  main{padding:.3rem .45rem 10.5rem}
+  .row{gap:.55rem;padding:.45rem .5rem}
+  .thumb{width:52px;height:52px}
+  .qty button{width:2rem;height:2rem}
+  .qty span{min-width:1.6rem}
+  .cart{width:2.3rem;height:2.3rem}
+  #cart-total{font-size:.82rem}
+  #cartbar button{white-space:nowrap}
+  #cartbar{bottom:calc(58px + env(safe-area-inset-bottom));padding-bottom:.6rem;border-bottom:1px solid var(--ln)}
+  nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:16;height:calc(58px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--card);border-top:1px solid var(--ln);justify-content:space-around;align-items:center}
+  nav.bottom button{border:none;background:none;display:flex;flex-direction:column;align-items:center;font-size:1.25rem;color:var(--mut);padding:.2rem 1.2rem}
+  nav.bottom button span{font-size:.72rem}
+  nav.bottom button.on{color:var(--pri)}
+  nav.bottom .add{width:3.2rem;height:3.2rem;border-radius:50%;background:var(--pri);color:var(--pri-tx);font-size:1.6rem;padding:0;justify-content:center}
+  #toast{bottom:8.5rem}
+}
+</style>
+</head>
+<body>
+
+<!-- ========== CONFIGURAÇÃO INICIAL ========== -->
+<section id="setup" hidden>
+  <h2>🛒 Compras — configurar dispositivo</h2>
+  <form id="setup-form">
+    <label>URL da API (Apps Script, termina em /exec)
+      <input name="url" type="url" required placeholder="https://script.google.com/macros/s/…/exec"></label>
+    <label>Chave (APP_KEY)
+      <input name="key" required autocomplete="off"></label>
+    <label>Nome deste dispositivo
+      <input name="device" required placeholder="ex.: Pedro-PC, Edite-telemóvel"></label>
+    <p class="err" id="setup-err" hidden></p>
+    <button class="primary" type="submit">Ligar e sincronizar</button>
+  </form>
+</section>
+
+<!-- ========== APP ========== -->
+<div id="app" hidden>
+  <header class="top">
+    <div class="brand">🛒 Compras</div>
+    <nav class="tabs desk">
+      <button data-view="compras">Lista de compras <span class="badge" id="cnt"></span></button>
+      <button data-view="catalogo">Catálogo</button>
+    </nav>
+    <div class="search"><input id="q" type="search" placeholder="Pesquisar artigo, categoria, notas…" autocomplete="off" enterkeyhint="search"></div>
+    <button class="icon mob" id="btn-filtros" aria-label="Filtros">☰</button>
+    <button class="desk" id="btn-novo">＋ Novo <kbd>N</kbd></button>
+    <div class="sync off" id="sync"><span>offline</span></div>
+    <button class="icon" id="btn-menu" aria-label="Definições">⚙</button>
+  </header>
+
+  <section class="filtros" id="filtros">
+    <select id="f-cat"><option value="">Todas as categorias</option></select>
+    <label>€ <input id="f-min" type="number" step="0.01" min="0" inputmode="decimal" placeholder="mín."></label>
+    <label>até <input id="f-max" type="number" step="0.01" min="0" inputmode="decimal" placeholder="máx."></label>
+    <select id="f-sort">
+      <option value="cat">Ordenar: Categoria › Nome</option>
+      <option value="nome">Ordenar: Nome</option>
+      <option value="pasc">Ordenar: Preço ↑</option>
+      <option value="pdesc">Ordenar: Preço ↓</option>
+      <option value="recent">Ordenar: Alterados recentemente</option>
+    </select>
+    <label class="chk"><input id="f-stock" type="checkbox"> Só sem stock</label>
+  </section>
+
+  <main id="list" tabindex="-1"></main>
+
+  <footer id="cartbar">
+    <span id="cart-total"></span><span class="sp"></span>
+    <button class="primary" id="btn-concluir" disabled>Concluir compras</button>
+  </footer>
+
+  <nav class="bottom mob">
+    <button data-view="compras">🧾<span>Compras</span></button>
+    <button class="add" id="btn-novo-m" aria-label="Novo artigo">＋</button>
+    <button data-view="catalogo">📚<span>Catálogo</span></button>
+  </nav>
+</div>
+
+<!-- ========== EDITOR ========== -->
+<aside id="editor" hidden>
+  <form id="ed" autocomplete="off">
+    <header><h2 id="ed-title">Artigo</h2><button type="button" class="icon" data-close aria-label="Fechar">✕</button></header>
+    <div class="ed-body">
+      <div class="foto-drop" id="ed-foto" tabindex="0">
+        <img id="ed-img" alt="" hidden>
+        <div id="ed-hint">📷 Cola uma imagem (Ctrl+V), arrasta para aqui<br>ou toca para escolher</div>
+      </div>
+      <input type="file" id="ed-file" accept="image/*" hidden>
+      <div class="foto-actions"><button type="button" id="ed-foto-pick">Escolher foto</button><button type="button" id="ed-foto-rm">Remover foto</button></div>
+      <label>Artigo <input name="nome" required></label>
+      <div class="grid3">
+        <label>A comprar <input name="aComprar" type="number" step="any" min="0" inputmode="decimal"></label>
+        <label>Stock <input name="stock" type="number" step="any" min="0" inputmode="decimal"></label>
+        <label>Unidade <input name="un" list="units"></label>
+      </div>
+      <datalist id="units"><option>un</option><option>kg</option><option>g</option><option>L</option><option>ml</option><option>emb</option></datalist>
+      <fieldset><legend>Categorias</legend><div class="chips" id="ed-cats"></div></fieldset>
+      <div class="preco-box">
+        <div>Preço actual: <b id="ed-preco">—</b> <span id="ed-evo"></span></div>
+        <div class="line">
+          <input id="ed-preco-novo" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Preço novo (€)">
+          <button type="button" id="ed-preco-add">Registar</button>
+        </div>
+        <ol id="ed-hist" reversed></ol>
+      </div>
+      <label>Notas <textarea name="notas" rows="2"></textarea></label>
+    </div>
+    <footer>
+      <button type="button" class="danger" id="ed-del">Eliminar</button><span class="sp"></span>
+      <button type="button" data-close>Cancelar</button>
+      <button type="submit" class="primary">Guardar <kbd class="desk">Ctrl+S</kbd></button>
+    </footer>
+  </form>
+</aside>
+
+<!-- ========== DIÁLOGOS ========== -->
+<dialog id="menu">
+  <h2>Definições</h2>
+  <p class="info" id="m-info"></p>
+  <div class="stack">
+    <button type="button" id="m-sync">🔄 Sincronizar agora</button>
+    <button type="button" id="m-imgs">🖼️ Verificar imagens offline</button>
+    <button type="button" id="m-notion">⬇️ Importar / atualizar do Notion</button>
+    <button type="button" id="m-link">🔗 Partilhar ligação de configuração</button>
+    <button type="button" id="m-export">💾 Exportar cópia (JSON)</button>
+    <button type="button" id="m-full">♻️ Recarregar tudo do servidor</button>
+    <button type="button" id="m-help" class="desk">⌨️ Atalhos de teclado</button>
+    <button type="button" id="m-reset" class="danger">Desligar este dispositivo</button>
+    <button type="button" onclick="this.closest('dialog').close()">Fechar</button>
+  </div>
+</dialog>
+
+<dialog id="help">
+  <h2>Atalhos de teclado</h2>
+  <table>
+    <tr><td><kbd>/</kbd> ou <kbd>Ctrl+K</kbd></td><td>Pesquisar</td></tr>
+    <tr><td><kbd>N</kbd></td><td>Novo artigo</td></tr>
+    <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Mudar de artigo</td></tr>
+    <tr><td><kbd>Enter</kbd></td><td>Editar artigo selecionado</td></tr>
+    <tr><td><kbd>+</kbd> / <kbd>−</kbd></td><td>Quantidade a comprar</td></tr>
+    <tr><td><kbd>C</kbd></td><td>Marcar / desmarcar no carrinho</td></tr>
+    <tr><td><kbd>Ctrl+V</kbd></td><td>Colar imagem no artigo</td></tr>
+    <tr><td><kbd>Ctrl+S</kbd></td><td>Guardar</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Fechar / limpar pesquisa</td></tr>
+    <tr><td><kbd>1</kbd> / <kbd>2</kbd></td><td>Lista de compras / Catálogo</td></tr>
+    <tr><td><kbd>Del</kbd></td><td>Eliminar artigo selecionado</td></tr>
+  </table>
+  <p><button type="button" onclick="this.closest('dialog').close()">Fechar</button></p>
+</dialog>
+
+<dialog id="viewer"><img id="viewer-img" alt=""></dialog>
+<div id="toast" role="status"></div>
+<div id="update" hidden>Nova versão disponível <button type="button">Atualizar</button></div>
+
+<script type="module">
+/* =====================================================================
+ * COMPRAS — PWA offline-first
+ * Fonte de verdade local: IndexedDB. Servidor: Apps Script → database.json
+ * Cada alteração = operação na "outbox"; sync envia ops e recebe deltas.
+ * ===================================================================== */
+const APP_VERSION = '1.0.1';
+const DEFAULT_CATS = ['Animais','Bebé','Bebidas e garrafeira','Beleza e Higiene','Bio e Saudável','Casa e Jardim','Charcutaria e Queijos','Congelados','Frutas','Lacticínios e Ovos','Legumes','Limpeza','Mercearia','Padaria e Pastelaria','Peixaria','Take away','Talho'];
+
+/* ---------- utilitários ---------- */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const eur = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' });
+const nfmt = new Intl.NumberFormat('pt-PT', { maximumFractionDigits: 3 });
+const fmtN = n => nfmt.format(Number(n) || 0);
+const nowISO = () => new Date().toISOString();
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+const isDesk = () => matchMedia('(min-width:900px)').matches;
+const collator = new Intl.Collator('pt', { sensitivity: 'base', numeric: true });
+
+let toastT;
+function toast(msg, ms = 2200) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
+
+/* ---------- IndexedDB ---------- */
+const idb = {
+  db: null,
+  open() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('compras', 1);
+      r.onupgradeneeded = () => {
+        const d = r.result;
+        d.createObjectStore('items', { keyPath: 'id' });
+        d.createObjectStore('outbox', { keyPath: 'seq', autoIncrement: true });
+        d.createObjectStore('imgs');                    // chave: fileId ou tmp_… → Blob
+        d.createObjectStore('pending', { keyPath: 'tmp' }); // imagens por enviar
+        d.createObjectStore('meta');
+      };
+      r.onsuccess = () => { this.db = r.result; res(); };
+      r.onerror = () => rej(r.error);
+    });
+  },
+  tx(store, mode, fn) {
+    return new Promise((res, rej) => {
+      const t = this.db.transaction(store, mode);
+      const req = fn(t.objectStore(store));
+      let out;
+      if (req) req.onsuccess = () => { out = req.result; };
+      t.oncomplete = () => res(out);
+      t.onerror = t.onabort = () => rej(t.error);
+    });
+  },
+  get(s, k) { return this.tx(s, 'readonly', st => st.get(k)); },
+  all(s) { return this.tx(s, 'readonly', st => st.getAll()); },
+  keys(s) { return this.tx(s, 'readonly', st => st.getAllKeys()); },
+  put(s, v, k) { return this.tx(s, 'readwrite', st => (k === undefined ? st.put(v) : st.put(v, k))); },
+  del(s, k) { return this.tx(s, 'readwrite', st => st.delete(k)); },
+  putMany(s, arr) { return this.tx(s, 'readwrite', st => { arr.forEach(v => st.put(v)); }); },
+  delMany(s, ks) { return this.tx(s, 'readwrite', st => { ks.forEach(k => st.delete(k)); }); },
+  clear(s) { return this.tx(s, 'readwrite', st => st.clear()); }
+};
+
+/* ---------- configuração ---------- */
+const CFG_KEY = 'compras.cfg';
+let cfg = null;
+try { cfg = JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); } catch (e) {}
+const saveCfg = c => { cfg = c; try { localStorage.setItem(CFG_KEY, JSON.stringify(c)); } catch (e) {} };
+
+/* ---------- estado ---------- */
+const S = {
+  items: new Map(), cats: DEFAULT_CATS.slice(), rev: 0,
+  view: 'compras', sel: null, q: '',
+  f: { cat: '', min: '', max: '', sort: 'cat', semStock: false },
+  editing: null, pendingCount: 0
+};
+
+/* ---------- regras de preço ---------- */
+function precoAtual(it) { const p = it.precos; return p && p.length ? p[p.length - 1].v : (it.precoBase ?? null); }
+function evolucao(it) {
+  const p = it.precos || [];
+  if (p.length < 2) return null;
+  const a = p[p.length - 2].v, b = p[p.length - 1].v;
+  return a ? (b - a) / a : null;
+}
+const fotoKey = it => (it && it.foto ? (it.foto.fileId || it.foto.pending || null) : null);
+
+/* =====================================================================
+ * OPERAÇÕES (mesma lógica do servidor)
+ * ===================================================================== */
+const opSet = (id, f) => ({ t: 'upsert', id, f, ts: nowISO() });
+const opPrice = (id, v) => ({ t: 'price', id, v: Number(v), pid: uid(), ts: nowISO() });
+
+function applyOp(op) {
+  let it = S.items.get(op.id);
+  if (!it) { it = { id: op.id, precos: [], _ts: {}, _rev: 0, createdAt: op.ts }; S.items.set(op.id, it); }
+  it._ts = it._ts || {}; it.precos = it.precos || [];
+  if (op.t === 'upsert') {
+    for (const [k, v] of Object.entries(op.f)) {
+      if (op.ts >= (it._ts[k] || '')) { it[k] = v; it._ts[k] = op.ts; }
+    }
+  } else if (op.t === 'price') {
+    if (!it.precos.some(p => p.id === op.pid)) {
+      it.precos.push({ id: op.pid, v: op.v, d: op.ts, by: op.by || '' });
+      it.precos.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+    }
+  }
+  if (!it.updatedAt || op.ts > it.updatedAt) it.updatedAt = op.ts;
+  delete it._hay;
+  return it;
+}
+
+async function commit(ops) {
+  ops = [].concat(ops);
+  const ids = new Set();
+  for (const op of ops) { op.by = cfg.device; applyOp(op); ids.add(op.id); }
+  await idb.putMany('items', [...ids].map(id => S.items.get(id)));
+  await idb.putMany('outbox', ops.map(op => ({ op })));
+  S.pendingCount += ops.length;
+  render();
+  scheduleSync();
+}
+
+/* =====================================================================
+ * API (Apps Script)
+ * text/plain → sem preflight CORS; chave no corpo
+ * ===================================================================== */
+async function api(action, payload = {}) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 60000);
+  try {
+    const res = await fetch(cfg.url, {
+      method: 'POST', redirect: 'follow', signal: ctl.signal,
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ key: cfg.key, action, ...payload })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'Erro no servidor');
+    return j;
+  } finally { clearTimeout(timer); }
+}
+
+/* =====================================================================
+ * SINCRONIZAÇÃO
+ * ===================================================================== */
+let syncing = false, syncAgain = false, syncTimer = null;
+function scheduleSync(ms = 1500) { clearTimeout(syncTimer); syncTimer = setTimeout(() => sync(), ms); }
+
+function setStatus(kind, txt) {
+  const el = $('#sync');
+  el.className = 'sync ' + kind;
+  el.querySelector('span').textContent = txt;
+  el.title = txt;
+}
+function refreshStatus(err) {
+  if (err) return setStatus('err', 'erro');
+  if (!navigator.onLine) return setStatus('off', S.pendingCount ? `offline · ${S.pendingCount} por enviar` : 'offline');
+  setStatus('ok', S.pendingCount ? `${S.pendingCount} por enviar` : 'sincronizado');
+}
+
+async function uploadPendingImages() {
+  const list = await idb.all('pending');
+  for (const p of list) {
+    const b64 = await blobToB64(p.blob);
+    const r = await api('uploadImage', { b64, mime: p.blob.type, name: p.itemId });
+    await idb.put('imgs', p.blob, r.fileId);
+    await idb.del('imgs', p.tmp);
+    const u = urlCache.get(p.tmp); if (u) { urlCache.set(r.fileId, u); urlCache.delete(p.tmp); }
+    // reescreve as ops que apontavam para a imagem temporária
+    const outs = await idb.all('outbox');
+    for (const o of outs) {
+      const ft = o.op.f && o.op.f.foto;
+      if (ft && ft.pending === p.tmp) { o.op.f.foto = { fileId: r.fileId }; await idb.put('outbox', o); }
+    }
+    const it = S.items.get(p.itemId);
+    if (it && it.foto && it.foto.pending === p.tmp) { it.foto = { fileId: r.fileId }; await idb.put('items', it); }
+    await idb.del('pending', p.tmp);
+  }
+}
+
+async function sync(full = false) {
+  if (!cfg) return;
+  if (!navigator.onLine) { refreshStatus(); return; }
+  if (syncing) { syncAgain = true; return; }
+  syncing = true;
+  setStatus('busy', 'a sincronizar…');
+  try {
+    await uploadPendingImages();
+    const outbox = await idb.all('outbox');
+    const sendable = outbox.filter(o => !(o.op.f && o.op.f.foto && o.op.f.foto.pending));
+    const since = full ? 0 : (S.rev || 0);
+    const r = await api('sync', { sinceRev: since, ops: sendable.map(o => o.op) });
+
+    await idb.delMany('outbox', sendable.map(o => o.seq));
+    if (r.full) { S.items.clear(); await idb.clear('items'); }
+    for (const it of r.items) S.items.set(it.id, it);
+    // reaplica o que ficou na outbox (alterações feitas durante o pedido)
+    const rest = await idb.all('outbox');
+    rest.forEach(o => applyOp(o.op));
+    const touched = new Set([...r.items.map(i => i.id), ...rest.map(o => o.op.id)]);
+    await idb.putMany('items', [...touched].map(id => S.items.get(id)).filter(Boolean));
+
+    S.rev = r.rev; await idb.put('meta', r.rev, 'rev');
+    if (r.categorias && r.categorias.length) { S.cats = r.categorias; await idb.put('meta', r.categorias, 'cats'); fillCatSelect(); }
+    S.pendingCount = rest.length;
+    if (r.items.length || r.full) render();
+    refreshStatus();
+    syncImageCache();
+  } catch (e) {
+    console.warn('sync', e);
+    refreshStatus(true);
+    $('#sync').title = 'Erro: ' + e.message;
+  } finally {
+    syncing = false;
+    if (syncAgain) { syncAgain = false; scheduleSync(300); }
+  }
+}
+
+/* =====================================================================
+ * IMAGENS (compressão no cliente + cache IndexedDB)
+ * ===================================================================== */
+async function shrink(blob, max = 1280, q = 0.8) {
+  if (blob.size < 120 * 1024 && /webp|jpeg/.test(blob.type)) return blob;
+  const bmp = await createImageBitmap(blob);
+  const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close && bmp.close();
+  let out = await new Promise(r => c.toBlob(r, 'image/webp', q));
+  if (!out || out.type !== 'image/webp') out = await new Promise(r => c.toBlob(r, 'image/jpeg', q));
+  c.width = c.height = 0;
+  return out || blob;
+}
+const blobToB64 = b => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = () => rej(fr.error); fr.readAsDataURL(b); });
+function b64ToBlob(b64, mime) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: mime }); }
+
+const urlCache = new Map();
+const wanted = new Set();
+let pumping = false;
+const io = new IntersectionObserver(ents => {
+  for (const e of ents) if (e.isIntersecting) { io.unobserve(e.target); paintThumb(e.target); }
+}, { rootMargin: '400px' });
+
+async function imgURL(key) {
+  if (!key) return null;
+  if (urlCache.has(key)) return urlCache.get(key);
+  const b = await idb.get('imgs', key);
+  if (!b) return null;
+  const u = URL.createObjectURL(b); urlCache.set(key, u); return u;
+}
+async function paintThumb(el) {
+  const key = el.dataset.img;
+  const u = await imgURL(key);
+  if (u) { el.style.backgroundImage = `url("${u}")`; el.textContent = ''; return; }
+  if (!key.startsWith('tmp_')) { wanted.add(key); pumpImages(); }
+}
+async function pumpImages(progress) {
+  if (pumping || !navigator.onLine || !cfg) return;
+  pumping = true;
+  let done = 0;
+  try {
+    while (wanted.size) {
+      const ids = [...wanted].slice(0, 10);
+      ids.forEach(i => wanted.delete(i));
+      const r = await api('getImages', { ids });
+      for (const im of r.images) {
+        if (im.error || !im.b64) continue;
+        const blob = await shrink(b64ToBlob(im.b64, im.mime), 800, 0.8);
+        await idb.put('imgs', blob, im.id);
+        const u = URL.createObjectURL(blob); urlCache.set(im.id, u);
+        $$(`.thumb[data-img="${CSS.escape(im.id)}"]`).forEach(el => { el.style.backgroundImage = `url("${u}")`; el.textContent = ''; });
+        if (S.editing && fotoKey(S.editing.draft) === im.id && !S.editing.newImg) showEdImg(u);
+      }
+      done += ids.length;
+      progress && progress(done);
+    }
+  } catch (e) { console.warn('imagens', e); }
+  finally { pumping = false; }
+}
+function observeThumbs() { $$('#list .thumb[data-img]').forEach(el => io.observe(el)); }
+
+/* Mantém TODAS as imagens em cache local: corre após cada sincronização com rede.
+ * Descarrega só as que faltam e apaga as que já não pertencem a nenhum artigo. */
+let cacheRunning = false;
+async function syncImageCache() {
+  if (cacheRunning || !navigator.onLine || !cfg) return;
+  cacheRunning = true;
+  try {
+    const have = new Set(await idb.keys('imgs'));
+    const used = new Set();
+    for (const it of S.items.values()) { const k = fotoKey(it); if (k && !it.deleted) used.add(k); }
+    // limpeza de órfãs (fotos substituídas ou artigos eliminados)
+    const orphans = [...have].filter(k => !used.has(k) && !String(k).startsWith('tmp_'));
+    if (orphans.length) {
+      await idb.delMany('imgs', orphans);
+      orphans.forEach(k => { const u = urlCache.get(k); if (u) { URL.revokeObjectURL(u); urlCache.delete(k); } });
+    }
+    const missing = [...used].filter(k => !have.has(k) && !k.startsWith('tmp_'));
+    if (!missing.length) return;
+    missing.forEach(k => wanted.add(k));
+    const total = missing.length;
+    await pumpImages(d => { if (!syncing) setStatus('busy', `imagens ${Math.min(d, total)}/${total}`); });
+    refreshStatus();
+  } catch (e) { console.warn('cache imagens', e); }
+  finally { cacheRunning = false; }
+}
+
+/* =====================================================================
+ * LISTA
+ * ===================================================================== */
+function visibleItems() {
+  const terms = norm(S.q).trim().split(/\s+/).filter(Boolean);
+  const min = parseFloat(S.f.min), max = parseFloat(S.f.max);
+  const out = [];
+  for (const it of S.items.values()) {
+    if (it.deleted) continue;
+    if (S.view === 'compras' && !(it.aComprar > 0)) continue;
+    if (S.f.cat && !(it.categorias || []).includes(S.f.cat)) continue;
+    if (S.f.semStock && it.stock > 0) continue;
+    const p = precoAtual(it);
+    if (!isNaN(min) && !(p >= min)) continue;
+    if (!isNaN(max) && !(p <= max)) continue;
+    if (terms.length) {
+      const hay = it._hay || (it._hay = norm([it.nome, (it.categorias || []).join(' '), it.notas, it.un].join(' ')));
+      if (!terms.every(t => hay.includes(t))) continue;
+    }
+    out.push(it);
+  }
+  const cat = it => (it.categorias && it.categorias[0]) || '~Sem categoria';
+  const byName = (a, b) => collator.compare(a.nome || '', b.nome || '');
+  const sorts = {
+    cat: (a, b) => collator.compare(cat(a), cat(b)) || (S.view === 'compras' ? (a.noCarrinho - b.noCarrinho) : 0) || byName(a, b),
+    nome: byName,
+    pasc: (a, b) => (precoAtual(a) ?? 1e9) - (precoAtual(b) ?? 1e9) || byName(a, b),
+    pdesc: (a, b) => (precoAtual(b) ?? -1) - (precoAtual(a) ?? -1) || byName(a, b),
+    recent: (a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''))
+  };
+  return out.sort(sorts[S.f.sort] || sorts.cat);
+}
+
+function rowHTML(it) {
+  const p = precoAtual(it), e = evolucao(it), key = fotoKey(it);
+  const un = esc(it.un || 'un');
+  const evo = e == null ? '' : `<span class="evo ${e > 0 ? 'up' : e < 0 ? 'down' : ''}">${e > 0 ? '▲' : e < 0 ? '▼' : '='}${Math.abs(e * 100).toFixed(0)}%</span>`;
+  const cats = S.view === 'catalogo' && (it.categorias || []).length ? ' · ' + esc(it.categorias.join(', ')) : '';
+  return `<div class="row${it.noCarrinho ? ' incart' : ''}${S.sel === it.id ? ' sel' : ''}" data-id="${esc(it.id)}">
+  <div class="thumb" data-act="view" ${key ? `data-img="${esc(key)}"` : ''}>${key ? '' : '🛒'}</div>
+  <div class="info" data-act="edit"><div class="nome">${esc(it.nome || '(sem nome)')}</div>
+  <div class="meta">${p != null ? `<b>${eur.format(p)}</b>/${un}${evo}` : '<i>sem preço</i>'} · stock ${fmtN(it.stock)}${cats}</div></div>
+  <div class="qty"><button type="button" data-act="dec" aria-label="Menos">−</button><span>${fmtN(it.aComprar)}</span><button type="button" data-act="inc" aria-label="Mais">+</button></div>
+  ${S.view === 'compras' ? `<button type="button" class="cart" data-act="cart" aria-label="No carrinho">${it.noCarrinho ? '✓' : ''}</button>` : ''}
+</div>`;
+}
+
+let renderQueued = false;
+function render() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => { renderQueued = false; renderNow(); });
+}
+function renderNow() {
+  const arr = visibleItems();
+  let html = '', last = null;
+  for (const it of arr) {
+    if (S.f.sort === 'cat') {
+      const c = (it.categorias && it.categorias[0]) || 'Sem categoria';
+      if (c !== last) { html += `<h3 class="grp">${esc(c)}</h3>`; last = c; }
+    }
+    html += rowHTML(it);
+  }
+  if (!arr.length) html = `<p class="empty">${S.items.size === 0 ? 'Sem artigos. Importa do Notion em ⚙ ou cria um novo.' : S.view === 'compras' && !S.q ? 'Nada para comprar 🎉' : 'Sem resultados.'}</p>`;
+  $('#list').innerHTML = html;
+  observeThumbs();
+  updateCounters();
+}
+
+function updateCounters() {
+  let n = 0, total = 0, inCart = 0, semPreco = 0;
+  for (const it of S.items.values()) {
+    if (it.deleted || !(it.aComprar > 0)) continue;
+    n++;
+    if (it.noCarrinho) inCart++;
+    const p = precoAtual(it);
+    if (p == null) semPreco++; else total += p * it.aComprar;
+  }
+  $('#cnt').textContent = n || '';
+  $('#cartbar').hidden = S.view !== 'compras';
+  $('#cart-total').innerHTML = `${n} artigo${n === 1 ? '' : 's'} · <b>${eur.format(total)}</b>${semPreco ? ` <small>(+${semPreco} sem preço)</small>` : ''} · ${inCart} no carrinho`;
+  $('#btn-concluir').disabled = !inCart;
+  $$('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === S.view));
+}
+
+function setView(v) { S.view = v; S.sel = null; render(); window.scrollTo({ top: 0 }); }
+
+function select(id, scroll = true) {
+  S.sel = id;
+  $$('#list .row.sel').forEach(r => r.classList.remove('sel'));
+  const row = id && $(`#list .row[data-id="${CSS.escape(id)}"]`);
+  if (row) { row.classList.add('sel'); scroll && row.scrollIntoView({ block: 'nearest' }); }
+}
+function moveSel(d) {
+  const ids = $$('#list .row').map(r => r.dataset.id);
+  if (!ids.length) return;
+  const i = ids.indexOf(S.sel);
+  select(ids[Math.max(0, Math.min(ids.length - 1, i < 0 ? 0 : i + d))]);
+}
+
+/* ---------- ações rápidas ---------- */
+function bump(id, d) {
+  const it = S.items.get(id); if (!it) return;
+  const v = Math.max(0, num(it.aComprar) + d);
+  commit(opSet(id, v === 0 ? { aComprar: 0, noCarrinho: false } : { aComprar: v }));
+}
+function toggleCart(id) { const it = S.items.get(id); if (it) commit(opSet(id, { noCarrinho: !it.noCarrinho })); }
+async function delItem(id) {
+  const it = S.items.get(id); if (!it) return;
+  if (!confirm(`Eliminar "${it.nome}"?`)) return;
+  await commit(opSet(id, { deleted: true }));
+  toast('Eliminado');
+}
+async function concluirCompras() {
+  const list = [...S.items.values()].filter(it => !it.deleted && it.noCarrinho && it.aComprar > 0);
+  if (!list.length) return;
+  if (!confirm(`Concluir ${list.length} artigo(s)?\nSaem da lista e o stock fica a 0 (revês o stock ao fazer a próxima lista).`)) return;
+  await commit(list.map(it => opSet(it.id, { stock: 0, aComprar: 0, noCarrinho: false })));
+  toast('Compras concluídas ✔');
+}
+
+async function openViewer(id) {
+  const key = fotoKey(S.items.get(id));
+  if (!key) return openEditor(id);
+  const u = await imgURL(key);
+  if (!u) { toast('Imagem ainda não descarregada'); wanted.add(key); pumpImages(); return; }
+  $('#viewer-img').src = u;
+  $('#viewer').showModal();
+}
+
+/* =====================================================================
+ * EDITOR
+ * ===================================================================== */
+const form = $('#ed');
+function showEdImg(u) { const img = $('#ed-img'); img.src = u; img.hidden = !u; $('#ed-hint').hidden = !!u; }
+
+async function openEditor(id) {
+  const it = id ? S.items.get(id) : null;
+  const draft = it ? structuredClone(it) : {
+    id: uid(), nome: '', categorias: S.f.cat ? [S.f.cat] : [], un: 'un', stock: 0,
+    aComprar: S.view === 'compras' ? 1 : 0, precos: [], notas: '', foto: null
+  };
+  S.editing = { isNew: !it, draft, newImg: null, newImgURL: null, rmImg: false, newPrices: [] };
+  $('#ed-title').textContent = it ? 'Editar artigo' : 'Novo artigo';
+  form.nome.value = draft.nome || '';
+  form.aComprar.value = draft.aComprar ?? 0;
+  form.stock.value = draft.stock ?? 0;
+  form.un.value = draft.un || '';
+  form.notas.value = draft.notas || '';
+  $('#ed-cats').innerHTML = S.cats.map(c =>
+    `<label><input type="checkbox" value="${esc(c)}"${(draft.categorias || []).includes(c) ? ' checked' : ''}> ${esc(c)}</label>`).join('');
+  $('#ed-preco-novo').value = '';
+  $('#ed-del').hidden = !it;
+  renderEdPrices();
+  showEdImg(null);
+  const key = fotoKey(draft);
+  if (key) { const u = await imgURL(key); if (u) showEdImg(u); else { wanted.add(key); pumpImages(); } }
+  $('#editor').hidden = false;
+  document.body.classList.add('editing');
+  if (it) select(it.id);
+  if (isDesk() || !it) setTimeout(() => form.nome.focus(), 30);
+}
+
+function renderEdPrices() {
+  const E = S.editing;
+  const all = [...(E.draft.precos || []), ...E.newPrices.map(v => ({ v, d: nowISO(), novo: true }))];
+  const tmp = { precos: all, precoBase: E.draft.precoBase };
+  const p = precoAtual(tmp), e = evolucao(tmp);
+  $('#ed-preco').textContent = p != null ? eur.format(p) : '—';
+  $('#ed-evo').innerHTML = e == null ? '' : `<span class="evo ${e > 0 ? 'up' : 'down'}">${e > 0 ? '▲' : '▼'}${Math.abs(e * 100).toFixed(1)}%</span>`;
+  $('#ed-hist').innerHTML = all.slice().reverse().slice(0, 30).map(x =>
+    `<li>${eur.format(x.v)} — ${x.novo ? '<b>novo</b>' : new Date(x.d).toLocaleDateString('pt-PT')}</li>`).join('');
+}
+
+function closeEditor() {
+  const E = S.editing;
+  if (E && E.newImgURL) URL.revokeObjectURL(E.newImgURL);
+  S.editing = null;
+  $('#editor').hidden = true;
+  document.body.classList.remove('editing');
+}
+
+async function setEditorImage(file) {
+  if (!S.editing || !file) return;
+  try {
+    const blob = await shrink(file, 1280, 0.82);
+    const E = S.editing;
+    if (E.newImgURL) URL.revokeObjectURL(E.newImgURL);
+    E.newImg = blob; E.rmImg = false; E.newImgURL = URL.createObjectURL(blob);
+    showEdImg(E.newImgURL);
+    toast(`Imagem pronta (${Math.round(blob.size / 1024)} KB)`);
+  } catch (e) { toast('Não consegui ler a imagem'); }
+}
+
+async function saveEditor() {
+  const E = S.editing; if (!E) return;
+  const vals = {
+    nome: form.nome.value.trim(),
+    aComprar: num(form.aComprar.value),
+    stock: num(form.stock.value),
+    un: form.un.value.trim(),
+    notas: form.notas.value.trim(),
+    categorias: $$('#ed-cats input:checked').map(i => i.value)
+  };
+  if (!vals.nome) { toast('Indica o nome do artigo'); form.nome.focus(); return; }
+  const orig = E.isNew ? {} : (S.items.get(E.draft.id) || {});
+  const f = {};
+  for (const k in vals) if (JSON.stringify(vals[k]) !== JSON.stringify(orig[k] ?? (k === 'categorias' ? [] : typeof vals[k] === 'number' ? 0 : ''))) f[k] = vals[k];
+  if (E.isNew) Object.assign(f, vals, { noCarrinho: false, deleted: false });
+  if (vals.aComprar === 0 && orig.noCarrinho) f.noCarrinho = false;
+
+  if (E.newImg) {
+    const tmp = 'tmp_' + uid();
+    await idb.put('imgs', E.newImg, tmp);
+    await idb.put('pending', { tmp, itemId: E.draft.id, blob: E.newImg });
+    urlCache.set(tmp, E.newImgURL); E.newImgURL = null; // passa a pertencer à cache
+    f.foto = { pending: tmp };
+  } else if (E.rmImg && orig.foto) f.foto = null;
+
+  const ops = [];
+  if (Object.keys(f).length) ops.push(opSet(E.draft.id, f));
+  E.newPrices.forEach(v => ops.push(opPrice(E.draft.id, v)));
+  const id = E.draft.id;
+  closeEditor();
+  if (ops.length) { await commit(ops); toast('Guardado'); }
+  requestAnimationFrame(() => select(id));
+}
+
+form.addEventListener('submit', e => { e.preventDefault(); saveEditor(); });
+$$('#editor [data-close]').forEach(b => b.addEventListener('click', closeEditor));
+$('#ed-del').addEventListener('click', async () => { const id = S.editing.draft.id; closeEditor(); await delItem(id); });
+$('#ed-foto-pick').addEventListener('click', () => $('#ed-file').click());
+$('#ed-foto').addEventListener('click', () => $('#ed-file').click());
+$('#ed-file').addEventListener('change', e => { setEditorImage(e.target.files[0]); e.target.value = ''; });
+$('#ed-foto-rm').addEventListener('click', () => { const E = S.editing; E.newImg = null; E.rmImg = true; showEdImg(null); });
+const drop = $('#ed-foto');
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('drag'); const f = [...e.dataTransfer.files].find(f => f.type.startsWith('image/')); f && setEditorImage(f); });
+function addPrice() {
+  const v = num($('#ed-preco-novo').value);
+  if (!(v > 0)) { toast('Preço inválido'); return; }
+  S.editing.newPrices.push(v);
+  $('#ed-preco-novo').value = '';
+  renderEdPrices();
+}
+$('#ed-preco-add').addEventListener('click', addPrice);
+$('#ed-preco-novo').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addPrice(); } });
+
+/* ---------- colar imagem (Ctrl+V) ---------- */
+document.addEventListener('paste', e => {
+  const item = [...(e.clipboardData?.items || [])].find(i => i.kind === 'file' && i.type.startsWith('image/'));
+  if (!item) return;
+  e.preventDefault();
+  const file = item.getAsFile();
+  if (S.editing) return setEditorImage(file);
+  openEditor(S.sel || null).then(() => setEditorImage(file));
+});
+
+/* =====================================================================
+ * TECLADO
+ * ===================================================================== */
+document.addEventListener('keydown', e => {
+  const k = e.key, mod = e.ctrlKey || e.metaKey;
+  const inQ = e.target === $('#q');
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+  if ($('dialog[open]')) return;
+  if (mod && k.toLowerCase() === 's') { if (S.editing) { e.preventDefault(); saveEditor(); } return; }
+  if (mod && k.toLowerCase() === 'k') { e.preventDefault(); $('#q').focus(); $('#q').select(); return; }
+  if (k === 'Escape') {
+    if (S.editing) { closeEditor(); return; }
+    if (inQ) { if ($('#q').value) { $('#q').value = ''; S.q = ''; render(); } else $('#q').blur(); }
+    return;
+  }
+  if (S.editing) return;
+  if (inQ && (k === 'ArrowDown' || k === 'Enter')) {
+    e.preventDefault(); $('#q').blur();
+    if (k === 'Enter') { const first = $('#list .row'); first && (S.sel ? openEditor(S.sel) : select(first.dataset.id)); }
+    else moveSel(1);
+    return;
+  }
+  if (typing || mod || e.altKey) return;
+  switch (k) {
+    case '/': e.preventDefault(); $('#q').focus(); break;
+    case 'n': case 'N': e.preventDefault(); openEditor(null); break;
+    case 'ArrowDown': e.preventDefault(); moveSel(1); break;
+    case 'ArrowUp': e.preventDefault(); moveSel(-1); break;
+    case 'Enter': if (S.sel) { e.preventDefault(); openEditor(S.sel); } break;
+    case '+': case '=': if (S.sel) bump(S.sel, 1); break;
+    case '-': if (S.sel) bump(S.sel, -1); break;
+    case 'c': case 'C': if (S.sel) toggleCart(S.sel); break;
+    case '1': setView('compras'); break;
+    case '2': setView('catalogo'); break;
+    case '?': $('#help').showModal(); break;
+    case 'Delete': if (S.sel) delItem(S.sel); break;
+  }
+});
+
+/* =====================================================================
+ * LIGAÇÕES DA INTERFACE
+ * ===================================================================== */
+$('#list').addEventListener('click', e => {
+  const row = e.target.closest('.row'); if (!row) return;
+  const id = row.dataset.id;
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  select(id, false);
+  if (act === 'inc') bump(id, 1);
+  else if (act === 'dec') bump(id, -1);
+  else if (act === 'cart') toggleCart(id);
+  else if (act === 'view') openViewer(id);
+  else if (act === 'edit') openEditor(id);
+});
+$('#list').addEventListener('dblclick', e => { const row = e.target.closest('.row'); row && openEditor(row.dataset.id); });
+$$('[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+$('#btn-novo').addEventListener('click', () => openEditor(null));
+$('#btn-novo-m').addEventListener('click', () => openEditor(null));
+$('#btn-filtros').addEventListener('click', () => $('#filtros').classList.toggle('open'));
+$('#btn-concluir').addEventListener('click', concluirCompras);
+$('#viewer').addEventListener('click', () => $('#viewer').close());
+
+let qT;
+$('#q').addEventListener('input', e => { clearTimeout(qT); qT = setTimeout(() => { S.q = e.target.value; S.sel = null; render(); }, 80); });
+$('#f-cat').addEventListener('change', e => { S.f.cat = e.target.value; render(); });
+$('#f-min').addEventListener('input', e => { S.f.min = e.target.value; render(); });
+$('#f-max').addEventListener('input', e => { S.f.max = e.target.value; render(); });
+$('#f-sort').addEventListener('change', e => { S.f.sort = e.target.value; render(); });
+$('#f-stock').addEventListener('change', e => { S.f.semStock = e.target.checked; render(); });
+
+function fillCatSelect() {
+  const sel = $('#f-cat'), cur = sel.value;
+  sel.innerHTML = '<option value="">Todas as categorias</option>' + S.cats.map(c => `<option${c === cur ? ' selected' : ''}>${esc(c)}</option>`).join('');
+}
+
+/* ---------- menu ---------- */
+$('#btn-menu').addEventListener('click', async () => {
+  const imgKeys = new Set(await idb.keys('imgs'));
+  let comFoto = 0, emCache = 0, ativos = 0;
+  for (const it of S.items.values()) { if (it.deleted) continue; ativos++; const k = fotoKey(it); if (k) { comFoto++; if (imgKeys.has(k)) emCache++; } }
+  $('#m-info').innerHTML = `Dispositivo: <b>${esc(cfg.device)}</b> · v${APP_VERSION}<br>${ativos} artigos · revisão ${S.rev}<br>Imagens offline: ${emCache}/${comFoto}<br>Alterações por enviar: ${S.pendingCount}`;
+  $('#menu').showModal();
+});
+$('#m-sync').addEventListener('click', () => { $('#menu').close(); sync(); });
+$('#m-full').addEventListener('click', () => { $('#menu').close(); sync(true); });
+$('#m-help').addEventListener('click', () => { $('#menu').close(); $('#help').showModal(); });
+$('#m-imgs').addEventListener('click', async () => {
+  $('#menu').close();
+  if (!navigator.onLine) return toast('Sem rede — tenta quando tiveres ligação');
+  toast('A verificar imagens…');
+  await syncImageCache();
+  const have = new Set(await idb.keys('imgs'));
+  const falta = [...S.items.values()].filter(it => !it.deleted && fotoKey(it) && !have.has(fotoKey(it))).length;
+  toast(falta ? `${falta} imagens não foram descarregadas — tenta de novo` : 'Todas as imagens estão disponíveis offline ✔', 4000);
+});
+$('#m-notion').addEventListener('click', async () => {
+  $('#menu').close();
+  if (!confirm('Importar/atualizar a partir do Notion?\nPode demorar alguns minutos na primeira vez (fotos).')) return;
+  const tot = { criados: 0, atualizados: 0, fotos: 0, precos: 0, removidos: 0 };
+  try {
+    for (const phase of ['items', 'precos']) {
+      let cursor = null, n = 0;
+      do {
+        const r = await api('importNotion', { phase, cursor });
+        for (const k in tot) tot[k] += r.stats[k] || 0;
+        cursor = r.next; n++;
+        toast(`${phase === 'items' ? 'Artigos' : 'Preços'} · lote ${n} · ${tot.criados} novos, ${tot.atualizados} atualizados, ${tot.fotos} fotos, ${tot.precos} preços`, 60000);
+      } while (cursor);
+    }
+    toast(`Importação concluída: ${tot.criados} novos, ${tot.atualizados} atualizados, ${tot.removidos} removidos, ${tot.fotos} fotos, ${tot.precos} preços`, 6000);
+    await sync();
+  } catch (e) { toast('Erro na importação: ' + e.message, 6000); }
+});
+$('#m-link').addEventListener('click', async () => {
+  const data = btoa(unescape(encodeURIComponent(JSON.stringify({ url: cfg.url, key: cfg.key }))));
+  const link = location.origin + location.pathname + '#setup=' + data;
+  try {
+    if (navigator.share && !isDesk()) await navigator.share({ title: 'Compras', text: 'Configurar a app Compras', url: link });
+    else { await navigator.clipboard.writeText(link); toast('Ligação copiada — envia-a à Edite'); }
+  } catch (e) { prompt('Copia esta ligação:', link); }
+});
+$('#m-export').addEventListener('click', () => {
+  const items = [...S.items.values()].map(({ _hay, ...it }) => it);
+  const blob = new Blob([JSON.stringify({ exportedAt: nowISO(), rev: S.rev, items }, null, 1)], { type: 'application/json' });
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `compras_${new Date().toISOString().slice(0, 10)}.json` });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+$('#m-reset').addEventListener('click', async () => {
+  if (S.pendingCount && !confirm(`Há ${S.pendingCount} alterações por enviar que se perdem. Continuar?`)) return;
+  if (!confirm('Desligar este dispositivo e apagar os dados locais?')) return;
+  try { localStorage.removeItem(CFG_KEY); } catch (e) {}
+  for (const s of ['items', 'outbox', 'imgs', 'pending', 'meta']) await idb.clear(s);
+  location.reload();
+});
+
+/* =====================================================================
+ * CONFIGURAÇÃO INICIAL
+ * ===================================================================== */
+function readSetupHash() {
+  const m = location.hash.match(/^#setup=(.+)$/);
+  if (!m) return null;
+  history.replaceState(null, '', location.pathname);
+  try { return JSON.parse(decodeURIComponent(escape(atob(m[1])))); } catch (e) { return null; }
+}
+
+function showSetup(pre) {
+  $('#app').hidden = true; $('#setup').hidden = false;
+  const f = $('#setup-form');
+  if (pre) { f.url.value = pre.url || ''; f.key.value = pre.key || ''; f.device.focus(); }
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const btn = f.querySelector('button'); btn.disabled = true;
+    $('#setup-err').hidden = true;
+    saveCfg({ url: f.url.value.trim(), key: f.key.value.trim(), device: f.device.value.trim() });
+    try {
+      await api('sync', { sinceRev: 0, ops: [] });
+      $('#setup').hidden = true; await start();
+    } catch (err) {
+      $('#setup-err').textContent = 'Não foi possível ligar: ' + err.message; $('#setup-err').hidden = false;
+      try { localStorage.removeItem(CFG_KEY); } catch (e) {}
+      cfg = null;
+    } finally { btn.disabled = false; }
+  };
+}
+
+/* =====================================================================
+ * ARRANQUE
+ * ===================================================================== */
+async function start() {
+  $('#app').hidden = false;
+  const [items, rev, cats, outbox] = await Promise.all([idb.all('items'), idb.get('meta', 'rev'), idb.get('meta', 'cats'), idb.all('outbox')]);
+  items.forEach(it => S.items.set(it.id, it));
+  S.rev = rev || 0;
+  if (cats && cats.length) S.cats = cats;
+  S.pendingCount = outbox.length;
+  fillCatSelect();
+  render();
+  refreshStatus();
+  sync(S.rev === 0);
+  setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 30000);
+}
+
+window.addEventListener('online', () => { refreshStatus(); sync(); pumpImages(); });
+window.addEventListener('offline', () => refreshStatus());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
+
+/* ---------- service worker com aviso de nova versão ---------- */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    const show = () => { $('#update').hidden = false; };
+    if (reg.waiting && navigator.serviceWorker.controller) show();
+    reg.addEventListener('updatefound', () => {
+      const nw = reg.installing;
+      nw && nw.addEventListener('statechange', () => { if (nw.state === 'installed' && navigator.serviceWorker.controller) show(); });
+    });
+    $('#update button').addEventListener('click', () => {
+      if (S.editing) return toast('Guarda ou fecha o artigo primeiro');
+      reg.waiting && reg.waiting.postMessage('SKIP_WAITING');
+    });
+    setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
+  }).catch(e => console.warn('SW', e));
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloading) { reloading = true; location.reload(); } });
+}
+
+(async () => {
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+  await idb.open();
+  const pre = readSetupHash();
+  if (!cfg || pre) showSetup(pre || cfg);
+  else start();
+})();
+</script>
+</body>
+</html>
