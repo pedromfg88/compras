@@ -3,7 +3,7 @@
  * Os dados NÃO passam por aqui: vivem em IndexedDB e vão ao Apps Script por POST.
  * Para publicar uma versão nova: muda VERSION. A app mostra "Nova versão disponível".
  */
-const VERSION = 'compras-v1.0.1';
+const VERSION = 'compras-v1.0.2';
 const SHELL = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
