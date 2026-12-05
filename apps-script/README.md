@@ -79,10 +79,11 @@ CORS) e corpo JSON `{ key, action, ...payload }`. A resposta tem de ser JSON com
 
 | action        | payload                          | resposta esperada                                      |
 |---------------|----------------------------------|--------------------------------------------------------|
-| `sync`        | `sinceRev`, `ops[]`              | `rev`, `items[]`, `full?`, `categorias?`               |
+| `sync`        | `sinceRev`, `ops[]`              | `rev`, `items[]`, `full?`, `categorias?`, `settings{importDone}` |
 | `uploadImage` | `b64`, `mime`, `name`            | `fileId`                                               |
 | `getImages`   | `ids[]` (lotes de 10)            | `images[]` com `id`, `b64`, `mime` ou `error`          |
-| `importNotion`| `phase` (`items`/`precos`), `cursor` | `stats{criados,atualizados,fotos,precos,removidos}`, `next` |
+| `importNotion`| `phase` (`items`/`precos`), `cursor` | `stats{criados,atualizados,fotos,precos,removidos}`, `next` (recusa se `importDone`) |
+| `setImportDone`| `done` (true/false), `by` | `settings{importDone,importDoneAt,importDoneBy}` |
 
 Operações em `ops[]` (a mesma lógica corre no cliente, `applyOp` em `index.html`):
 
