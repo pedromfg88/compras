@@ -119,7 +119,7 @@ dialog h2{margin:.1rem 0 .8rem;font-size:1.1rem}
 #toast{position:fixed;left:50%;bottom:5.5rem;transform:translateX(-50%);z-index:50;background:#222;color:#fff;padding:.55rem .9rem;border-radius:10px;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
 #toast.on{opacity:1}
 #update{position:fixed;top:calc(var(--top-h) + .5rem);left:50%;transform:translateX(-50%);z-index:40;background:var(--pri);color:var(--pri-tx);padding:.5rem .6rem .5rem 1rem;border-radius:999px;display:flex;gap:.6rem;align-items:center;box-shadow:var(--sh)}
-#update button{border:none;border-radius:999px;padding:.3em .8em}
+#update button{border:none;border-radius:999px;padding:.3em .8em;background:var(--pri-tx);color:var(--pri);font-weight:600}
 
 /* ---------- setup ---------- */
 #setup{max-width:440px;margin:8vh auto;padding:1.4rem;background:var(--card);border-radius:16px;box-shadow:var(--sh)}
@@ -316,7 +316,7 @@ dialog h2{margin:.1rem 0 .8rem;font-size:1.1rem}
  * Fonte de verdade local: IndexedDB. Servidor: Apps Script → database.json
  * Cada alteração = operação na "outbox"; sync envia ops e recebe deltas.
  * ===================================================================== */
-const APP_VERSION = '1.0.4';
+const APP_VERSION = '1.0.5';
 const DEFAULT_CATS = ['Animais','Bebé','Bebidas e garrafeira','Beleza e Higiene','Bio e Saudável','Casa e Jardim','Charcutaria e Queijos','Congelados','Frutas','Lacticínios e Ovos','Legumes','Limpeza','Mercearia','Padaria e Pastelaria','Peixaria','Take away','Talho'];
 
 /* ---------- utilitários ---------- */
