@@ -1,0 +1,6 @@
+# Credenciais do clasp (ficam na pasta pessoal, mas por precaução)
+.clasprc.json
+# Configuração local do clasp (scriptId) — ver apps-script/.clasp.json.example
+apps-script/.clasp.json
+node_modules/
+.DS_Store
