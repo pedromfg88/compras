@@ -40,6 +40,7 @@ kbd{font:11px ui-monospace,monospace;border:1px solid var(--ln);border-bottom-wi
 .tabs button{border:none;background:none;padding:.45em .8em;border-radius:999px;color:var(--mut)}
 .tabs button.on{background:var(--pri-soft);color:var(--pri);font-weight:600}
 .badge{display:inline-block;min-width:1.4em;padding:0 .4em;border-radius:999px;background:var(--pri);color:var(--pri-tx);font-size:.75em;text-align:center}
+.badge:empty{display:none}
 .search{flex:1;min-width:0}
 .search input{background:var(--bg)}
 .sync{font-size:.78rem;white-space:nowrap;color:var(--mut);display:flex;align-items:center;gap:.3em}
@@ -109,6 +110,8 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 dialog h2{margin:.1rem 0 .8rem;font-size:1.1rem}
 #menu .stack{display:flex;flex-direction:column;gap:.45rem}
 #menu .info{font-size:.82rem;color:var(--mut);margin:0 0 .6rem;line-height:1.5}
+.cnt-body{font-size:.9rem;line-height:1.45;margin-bottom:.6rem}.cnt-body p{margin:.45rem 0}.cnt-body small{color:var(--mut)}
+.cnt-ok{color:var(--pri);font-weight:600}.cnt-warn{color:var(--warn);font-weight:600}
 #viewer{padding:0;max-width:96vw;background:#000}
 #viewer img{display:block;max-width:96vw;max-height:88vh}
 #help table{border-collapse:collapse;font-size:.9rem} #help td{padding:.25rem .5rem}
@@ -180,8 +183,8 @@ dialog h2{margin:.1rem 0 .8rem;font-size:1.1rem}
   <header class="top">
     <div class="brand">🛒 Compras</div>
     <nav class="tabs desk">
-      <button data-view="compras">Lista de compras <span class="badge" id="cnt"></span></button>
-      <button data-view="catalogo">Catálogo</button>
+      <button data-view="compras">Lista de compras <span class="badge cnt-compras" id="cnt"></span></button>
+      <button data-view="catalogo">Catálogo <span class="badge cnt-cat" id="cnt-cat"></span></button>
     </nav>
     <div class="search"><input id="q" type="search" placeholder="Pesquisar artigo, categoria, notas…" autocomplete="off" enterkeyhint="search"></div>
     <button class="icon mob" id="btn-filtros" aria-label="Filtros">☰</button>
@@ -212,9 +215,9 @@ dialog h2{margin:.1rem 0 .8rem;font-size:1.1rem}
   </footer>
 
   <nav class="bottom mob">
-    <button data-view="compras">🧾<span>Compras</span></button>
+    <button data-view="compras">🧾<span>Compras <b class="badge cnt-compras"></b></span></button>
     <button class="add" id="btn-novo-m" aria-label="Novo artigo">＋</button>
-    <button data-view="catalogo">📚<span>Catálogo</span></button>
+    <button data-view="catalogo">📚<span>Catálogo <b class="badge cnt-cat"></b></span></button>
   </nav>
 </div>
 
@@ -262,6 +265,7 @@ dialog h2{margin:.1rem 0 .8rem;font-size:1.1rem}
   <div class="stack">
     <button type="button" id="m-sync">🔄 Sincronizar agora</button>
     <button type="button" id="m-imgs">🖼️ Verificar imagens offline</button>
+    <button type="button" id="m-contagem">🔢 Comparar catálogo com o Notion</button>
     <button type="button" id="m-notion">⬇️ Importar / atualizar do Notion</button>
     <button type="button" id="m-qr">📱 Mostrar QR para configurar outro dispositivo</button>
     <button type="button" id="m-link">🔗 Partilhar ligação de configuração (sem chave)</button>
@@ -310,7 +314,7 @@ dialog h2{margin:.1rem 0 .8rem;font-size:1.1rem}
  * Fonte de verdade local: IndexedDB. Servidor: Apps Script → database.json
  * Cada alteração = operação na "outbox"; sync envia ops e recebe deltas.
  * ===================================================================== */
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.0.3';
 const DEFAULT_CATS = ['Animais','Bebé','Bebidas e garrafeira','Beleza e Higiene','Bio e Saudável','Casa e Jardim','Charcutaria e Queijos','Congelados','Frutas','Lacticínios e Ovos','Legumes','Limpeza','Mercearia','Padaria e Pastelaria','Peixaria','Take away','Talho'];
 
 /* ---------- utilitários ---------- */
@@ -690,15 +694,18 @@ function renderNow() {
 }
 
 function updateCounters() {
-  let n = 0, total = 0, inCart = 0, semPreco = 0;
+  let n = 0, total = 0, inCart = 0, semPreco = 0, nCat = 0;
   for (const it of S.items.values()) {
-    if (it.deleted || !(it.aComprar > 0)) continue;
+    if (it.deleted) continue;
+    nCat++;
+    if (!(it.aComprar > 0)) continue;
     n++;
     if (it.noCarrinho) inCart++;
     const p = precoAtual(it);
     if (p == null) semPreco++; else total += p * it.aComprar;
   }
-  $('#cnt').textContent = n || '';
+  $$('.cnt-compras').forEach(el => el.textContent = n || '');
+  $$('.cnt-cat').forEach(el => el.textContent = nCat || '');
   $('#cartbar').hidden = S.view !== 'compras';
   $('#cart-total').innerHTML = `${n} artigo${n === 1 ? '' : 's'} · <b>${eur.format(total)}</b>${semPreco ? ` <small>(+${semPreco} sem preço)</small>` : ''} · ${inCart} no carrinho`;
   $('#btn-concluir').disabled = !inCart;
@@ -958,7 +965,7 @@ $('#btn-menu').addEventListener('click', async () => {
   const imgKeys = new Set(await idb.keys('imgs'));
   let comFoto = 0, emCache = 0, ativos = 0;
   for (const it of S.items.values()) { if (it.deleted) continue; ativos++; const k = fotoKey(it); if (k) { comFoto++; if (imgKeys.has(k)) emCache++; } }
-  $('#m-info').innerHTML = `Dispositivo: <b>${esc(cfg.device)}</b> · v${APP_VERSION}<br>${ativos} artigos · revisão ${S.rev}<br>Imagens offline: ${emCache}/${comFoto}<br>Alterações por enviar: ${S.pendingCount}`;
+  $('#m-info').innerHTML = `Dispositivo: <b>${esc(cfg.device)}</b> · v${APP_VERSION}<br>${ativos} artigos · revisão ${S.rev}${notionInfo()}<br>Imagens offline: ${emCache}/${comFoto}<br>Alterações por enviar: ${S.pendingCount}`;
   $('#menu').showModal();
 });
 $('#m-sync').addEventListener('click', () => { $('#menu').close(); sync(); });
@@ -973,22 +980,77 @@ $('#m-imgs').addEventListener('click', async () => {
   const falta = [...S.items.values()].filter(it => !it.deleted && fotoKey(it) && !have.has(fotoKey(it))).length;
   toast(falta ? `${falta} imagens não foram descarregadas — tenta de novo` : 'Todas as imagens estão disponíveis offline ✔', 4000);
 });
+/* ---------- contagem catálogo × Notion ---------- */
+const NOTION_CNT_KEY = 'compras.notionCount';
+function saveNotionCount(total) { try { localStorage.setItem(NOTION_CNT_KEY, JSON.stringify({ total, em: nowISO() })); } catch (e) {} }
+const notionInfo = () => { const nc = loadNotionCount(); return nc ? ` · Notion: ${nc.total}` : ''; };
+function loadNotionCount() { try { return JSON.parse(localStorage.getItem(NOTION_CNT_KEY) || 'null'); } catch (e) { return null; } }
+// espera que uma sincronização em curso termine e faz outra, para comparar com dados frescos
+async function syncNow() { while (syncing) await new Promise(r => setTimeout(r, 300)); await sync(); }
+function contagemCatalogo() {
+  const c = { ativos: 0, doNotion: 0, soApp: 0, apagadosNaApp: [] };
+  for (const it of S.items.values()) {
+    if (it.deleted) { if (it.notionId) c.apagadosNaApp.push(it); continue; }
+    c.ativos++;
+    it.notionId ? c.doNotion++ : c.soApp++;
+  }
+  return c;
+}
+function mostrarContagem(aposImportar = false) {
+  const c = contagemCatalogo(), nc = loadNotionCount();
+  const quando = nc ? new Date(nc.em).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  let html = `<p><b>Catálogo na app:</b> ${c.ativos} artigos<br><small>${c.doNotion} vindo${c.doNotion === 1 ? "" : "s"} do Notion · ${c.soApp} criado${c.soApp === 1 ? "" : "s"} na app</small></p>`;
+  if (!nc) {
+    html += `<p><b>Notion:</b> ainda não contado neste dispositivo. Faz <i>Importar / atualizar do Notion</i> para contar.</p>`;
+  } else {
+    const dif = nc.total - c.doNotion;
+    html += `<p><b>Notion:</b> ${nc.total} artigos <small>(contados na importação de ${esc(quando)})</small></p>`;
+    if (dif === 0) html += `<p class="cnt-ok">✔ Tudo sincronizado: os ${nc.total} artigos do Notion estão no catálogo.</p>`;
+    else if (dif > 0) html += `<p class="cnt-warn">⚠ Faltam ${dif} artigo${dif === 1 ? '' : 's'} do Notion no catálogo.</p>`;
+    else html += `<p class="cnt-warn">⚠ O catálogo tem mais ${-dif} artigo${dif === -1 ? '' : 's'} ligados ao Notion do que o Notion tem. Volta a importar; se persistir, há artigos apagados no Notion que não foram removidos.</p>`;
+  }
+  if (c.apagadosNaApp.length) {
+    const nomes = c.apagadosNaApp.map(it => it.nome || '(sem nome)').sort((a, b) => collator.compare(a, b));
+    const um = nomes.length === 1;
+    html += `<p><small>${um ? '1 artigo do Notion foi apagado' : `${nomes.length} artigos do Notion foram apagados`} na app e continua${um ? '' : 'm'} no Notion (a importação só ${um ? 'o' : 'os'} repõe se ${um ? 'for alterado' : 'forem alterados'} lá):</small><br><small>${nomes.slice(0, 30).map(esc).join(', ')}${nomes.length > 30 ? '…' : ''}</small></p>`;
+  }
+  let dlg = $('#contagem');
+  if (!dlg) {
+    dlg = Object.assign(document.createElement('dialog'), { id: 'contagem' });
+    dlg.innerHTML = '<h2>Catálogo × Notion</h2><div class="cnt-body" id="contagem-body"></div><div class="stack"><button type="button" id="contagem-imp">⬇️ Importar agora para recontar</button><button type="button" id="contagem-fechar">Fechar</button></div>';
+    document.body.appendChild(dlg);
+    $('#contagem-fechar').addEventListener('click', () => dlg.close());
+    $('#contagem-imp').addEventListener('click', () => { dlg.close(); $('#m-notion').click(); });
+  }
+  $('#contagem-body').innerHTML = html;
+  $('#contagem-imp').hidden = aposImportar;
+  dlg.showModal();
+}
+$('#m-contagem').addEventListener('click', () => { $('#menu').close(); mostrarContagem(); });
 $('#m-notion').addEventListener('click', async () => {
   $('#menu').close();
   if (!confirm('Importar/atualizar a partir do Notion?\nPode demorar alguns minutos na primeira vez (fotos).')) return;
   const tot = { criados: 0, atualizados: 0, fotos: 0, precos: 0, removidos: 0 };
+  let lidosNotion = 0, contouTodos = true;
   try {
     for (const phase of ['items', 'precos']) {
       let cursor = null, n = 0;
       do {
         const r = await api('importNotion', { phase, cursor });
         for (const k in tot) tot[k] += r.stats[k] || 0;
+        // cada página do Notion lida na fase de artigos conta como criada, atualizada ou ignorada (sem alterações)
+        if (phase === 'items') {
+          if (r.stats.ignorados == null) contouTodos = false;
+          lidosNotion += (r.stats.criados || 0) + (r.stats.atualizados || 0) + (r.stats.ignorados || 0);
+        }
         cursor = r.next; n++;
         toast(`${phase === 'items' ? 'Artigos' : 'Preços'} · lote ${n} · ${tot.criados} novos, ${tot.atualizados} atualizados, ${tot.fotos} fotos, ${tot.precos} preços`, 60000);
       } while (cursor);
     }
     toast(`Importação concluída: ${tot.criados} novos, ${tot.atualizados} atualizados, ${tot.removidos} removidos, ${tot.fotos} fotos, ${tot.precos} preços`, 6000);
-    await sync();
+    if (contouTodos) saveNotionCount(lidosNotion);
+    await syncNow();
+    mostrarContagem(true);
   } catch (e) { toast('Erro na importação: ' + e.message, 6000); }
 });
 // A ligação leva só o URL da API. A chave nunca vai no link: passa-se por outro meio.
