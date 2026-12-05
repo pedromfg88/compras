@@ -166,8 +166,8 @@ dialog h2{margin:.1rem 0 .8rem;font-size:1.1rem}
   <form id="setup-form">
     <label>URL da API (Apps Script, termina em /exec)
       <input name="url" type="url" required placeholder="https://script.google.com/macros/s/…/exec"></label>
-    <label>Chave (APP_KEY)
-      <input name="key" required autocomplete="off"></label>
+    <label>Chave (APP_KEY) — vem preenchida pelo QR; a ligação partilhada não a inclui
+      <input name="key" type="password" required autocomplete="off"></label>
     <label>Nome deste dispositivo
       <input name="device" required placeholder="ex.: Pedro-PC, Edite-telemóvel"></label>
     <p class="err" id="setup-err" hidden></p>
@@ -263,7 +263,9 @@ dialog h2{margin:.1rem 0 .8rem;font-size:1.1rem}
     <button type="button" id="m-sync">🔄 Sincronizar agora</button>
     <button type="button" id="m-imgs">🖼️ Verificar imagens offline</button>
     <button type="button" id="m-notion">⬇️ Importar / atualizar do Notion</button>
-    <button type="button" id="m-link">🔗 Partilhar ligação de configuração</button>
+    <button type="button" id="m-qr">📱 Mostrar QR para configurar outro dispositivo</button>
+    <button type="button" id="m-link">🔗 Partilhar ligação de configuração (sem chave)</button>
+    <button type="button" id="m-key">🔑 Alterar chave (APP_KEY)</button>
     <button type="button" id="m-export">💾 Exportar cópia (JSON)</button>
     <button type="button" id="m-full">♻️ Recarregar tudo do servidor</button>
     <button type="button" id="m-help" class="desk">⌨️ Atalhos de teclado</button>
@@ -290,17 +292,25 @@ dialog h2{margin:.1rem 0 .8rem;font-size:1.1rem}
   <p><button type="button" onclick="this.closest('dialog').close()">Fechar</button></p>
 </dialog>
 
+<dialog id="qr">
+  <h2>Configurar outro dispositivo</h2>
+  <p class="info">Aponta a câmara do telemóvel para este código e abre a ligação. Fica tudo preenchido menos o nome do dispositivo. O QR inclui a chave: não o fotografes nem partilhes.</p>
+  <p style="text-align:center"><img id="qr-img" alt="Código QR de configuração" style="width:min(80vw,320px);image-rendering:pixelated;background:#fff;border-radius:8px"></p>
+  <p><button type="button" onclick="this.closest('dialog').close()">Fechar</button></p>
+</dialog>
+
 <dialog id="viewer"><img id="viewer-img" alt=""></dialog>
 <div id="toast" role="status"></div>
 <div id="update" hidden>Nova versão disponível <button type="button">Atualizar</button></div>
 
+<script src="qrcode.js"></script>
 <script type="module">
 /* =====================================================================
  * COMPRAS — PWA offline-first
  * Fonte de verdade local: IndexedDB. Servidor: Apps Script → database.json
  * Cada alteração = operação na "outbox"; sync envia ops e recebe deltas.
  * ===================================================================== */
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.0.2';
 const DEFAULT_CATS = ['Animais','Bebé','Bebidas e garrafeira','Beleza e Higiene','Bio e Saudável','Casa e Jardim','Charcutaria e Queijos','Congelados','Frutas','Lacticínios e Ovos','Legumes','Limpeza','Mercearia','Padaria e Pastelaria','Peixaria','Take away','Talho'];
 
 /* ---------- utilitários ---------- */
@@ -441,7 +451,9 @@ async function api(action, payload = {}) {
 /* =====================================================================
  * SINCRONIZAÇÃO
  * ===================================================================== */
-let syncing = false, syncAgain = false, syncTimer = null;
+let syncing = false, syncAgain = false, syncTimer = null, authWarned = false;
+// O Apps Script não está no repo: deteta a recusa da chave pelo texto do erro
+const isAuthError = e => /chave|key|autoriz|unauthor|forbidden|denied|negad/i.test((e && e.message) || '');
 function scheduleSync(ms = 1500) { clearTimeout(syncTimer); syncTimer = setTimeout(() => sync(), ms); }
 
 function setStatus(kind, txt) {
@@ -508,6 +520,10 @@ async function sync(full = false) {
     console.warn('sync', e);
     refreshStatus(true);
     $('#sync').title = 'Erro: ' + e.message;
+    if (isAuthError(e)) {
+      $('#sync').title = 'Chave recusada pelo servidor — Menu › Alterar chave';
+      if (!authWarned) { authWarned = true; toast('O servidor recusou a chave. Abre o menu e escolhe "Alterar chave".', 8000); }
+    }
   } finally {
     syncing = false;
     if (syncAgain) { syncAgain = false; scheduleSync(300); }
@@ -975,13 +991,43 @@ $('#m-notion').addEventListener('click', async () => {
     await sync();
   } catch (e) { toast('Erro na importação: ' + e.message, 6000); }
 });
+// A ligação leva só o URL da API. A chave nunca vai no link: passa-se por outro meio.
 $('#m-link').addEventListener('click', async () => {
-  const data = btoa(unescape(encodeURIComponent(JSON.stringify({ url: cfg.url, key: cfg.key }))));
+  const data = btoa(unescape(encodeURIComponent(JSON.stringify({ url: cfg.url }))));
   const link = location.origin + location.pathname + '#setup=' + data;
   try {
-    if (navigator.share && !isDesk()) await navigator.share({ title: 'Compras', text: 'Configurar a app Compras', url: link });
-    else { await navigator.clipboard.writeText(link); toast('Ligação copiada — envia-a à Edite'); }
-  } catch (e) { prompt('Copia esta ligação:', link); }
+    if (navigator.share && !isDesk()) await navigator.share({ title: 'Compras', text: 'Configurar a app Compras (a chave envio à parte)', url: link });
+    else { await navigator.clipboard.writeText(link); toast('Ligação copiada (sem a chave) — a chave envia-se à parte', 5000); }
+  } catch (e) { prompt('Copia esta ligação (não inclui a chave):', link); }
+});
+// QR com URL + chave, só no ecrã: a chave não passa por mensagens nem pela área de transferência
+let qrTimer = null;
+$('#m-qr').addEventListener('click', () => {
+  $('#menu').close();
+  const data = btoa(unescape(encodeURIComponent(JSON.stringify({ url: cfg.url, key: cfg.key }))));
+  const link = location.origin + location.pathname + '#setup=' + data;
+  const qr = qrcode(0, 'M'); qr.addData(link); qr.make();
+  $('#qr-img').src = qr.createDataURL(8, 4);
+  $('#qr').showModal();
+  clearTimeout(qrTimer); qrTimer = setTimeout(() => $('#qr').close(), 3 * 60 * 1000);
+});
+$('#qr').addEventListener('close', () => { clearTimeout(qrTimer); $('#qr-img').removeAttribute('src'); });
+// Troca a chave sem apagar dados locais nem a outbox
+$('#m-key').addEventListener('click', async () => {
+  $('#menu').close();
+  const nova = (prompt('Nova chave (APP_KEY), igual à definida no Apps Script:') || '').trim();
+  if (!nova || nova === cfg.key) return;
+  const antiga = cfg.key;
+  cfg = { ...cfg, key: nova };
+  try {
+    await api('sync', { sinceRev: S.rev || 0, ops: [] });
+    saveCfg(cfg); authWarned = false;
+    toast('Chave atualizada');
+    sync();
+  } catch (e) {
+    cfg = { ...cfg, key: antiga };
+    toast('Chave não aceite: ' + e.message, 6000);
+  }
 });
 $('#m-export').addEventListener('click', () => {
   const items = [...S.items.values()].map(({ _hay, ...it }) => it);
@@ -1004,13 +1050,22 @@ function readSetupHash() {
   const m = location.hash.match(/^#setup=(.+)$/);
   if (!m) return null;
   history.replaceState(null, '', location.pathname);
-  try { return JSON.parse(decodeURIComponent(escape(atob(m[1])))); } catch (e) { return null; }
+  try {
+    // O QR traz URL + chave; a ligação partilhada traz só o URL
+    const d = JSON.parse(decodeURIComponent(escape(atob(m[1]))));
+    if (!d || !d.url) return null;
+    const mesmo = cfg && cfg.url === d.url;
+    return { url: d.url, key: d.key || (mesmo ? cfg.key : ''), device: mesmo ? cfg.device : '' };
+  } catch (e) { return null; }
 }
 
 function showSetup(pre) {
   $('#app').hidden = true; $('#setup').hidden = false;
   const f = $('#setup-form');
-  if (pre) { f.url.value = pre.url || ''; f.key.value = pre.key || ''; f.device.focus(); }
+  if (pre) {
+    f.url.value = pre.url || ''; f.key.value = pre.key || ''; f.device.value = pre.device || '';
+    (pre.key ? f.device : f.key).focus();
+  }
   f.onsubmit = async e => {
     e.preventDefault();
     const btn = f.querySelector('button'); btn.disabled = true;
