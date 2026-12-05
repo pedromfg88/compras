@@ -85,6 +85,7 @@ function doPost(e) {
       case 'uploadImage':  return json_(uploadImage_(req));
       case 'getImages':    return json_(getImages_(req));
       case 'importNotion': return json_(withLock_(() => importNotion_(req)));
+      case 'setImportDone': return json_(withLock_(() => setImportDone_(req)));
       default:             return json_({ ok: false, error: 'Ação desconhecida: ' + req.action });
     }
   } catch (err) {
@@ -102,7 +103,22 @@ function sync_(req) {
   const since = Number(req.sinceRev) || 0;
   const items = [];
   Object.keys(db.items).forEach(id => { const it = db.items[id]; if ((it._rev || 0) > since) items.push(it); });
-  return { ok: true, rev: db.rev, full: since === 0, items: items, categorias: db.categorias, serverTime: new Date().toISOString() };
+  return { ok: true, rev: db.rev, full: since === 0, items: items, categorias: db.categorias, settings: settings_(db), serverTime: new Date().toISOString() };
+}
+
+/* ---------- definições partilhadas pelos dispositivos ---------- */
+function settings_(db) {
+  const s = db.settings || {};
+  return { importDone: !!(s.importDone && s.importDone.v), importDoneAt: (s.importDone && s.importDone.ts) || null, importDoneBy: (s.importDone && s.importDone.by) || '' };
+}
+
+/** Marca (done=true) ou limpa (done=false) a importação do Notion como concluída */
+function setImportDone_(req) {
+  const db = loadDb_();
+  if (!db.settings) db.settings = {};
+  db.settings.importDone = { v: req.done === true, ts: new Date().toISOString(), by: String(req.by || '').slice(0, 60) };
+  saveDb_(db);
+  return { ok: true, settings: settings_(db) };
 }
 
 /**
@@ -203,10 +219,13 @@ function isInFolder_(file, folderId) {
  * posterior de um artigo em que só mexeste noutro campo no Notion.
  * ============================================================ */
 function importNotion_(req) {
+  const db0 = loadDb_();
+  if (db0.settings && db0.settings.importDone && db0.settings.importDone.v)
+    throw new Error('Importação do Notion desativada: foi dada como concluída. Para voltar a importar, usa ⚙ › Reativar importação.');
   const token = P.getProperty('NOTION_TOKEN');
   if (!token) throw new Error('Falta a propriedade NOTION_TOKEN no Apps Script');
   const phase = req.phase === 'precos' ? 'precos' : 'items';
-  const db = loadDb_();
+  const db = db0;
   const stats = { criados: 0, atualizados: 0, fotos: 0, precos: 0, removidos: 0, ignorados: 0 };
 
   if (phase === 'items' && !req.cursor) {

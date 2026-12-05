@@ -112,6 +112,7 @@ dialog h2{margin:.1rem 0 .8rem;font-size:1.1rem}
 #menu .info{font-size:.82rem;color:var(--mut);margin:0 0 .6rem;line-height:1.5}
 .cnt-body{font-size:.9rem;line-height:1.45;margin-bottom:.6rem}.cnt-body p{margin:.45rem 0}.cnt-body small{color:var(--mut)}
 .cnt-ok{color:var(--pri);font-weight:600}.cnt-warn{color:var(--warn);font-weight:600}
+.cnt-fim{border-top:1px solid var(--ln);margin-top:.7rem;padding-top:.6rem}.cnt-fim p{margin:.3rem 0 .5rem}.cnt-fim .stack,#contagem>.stack{display:flex;flex-direction:column;gap:.45rem}
 #viewer{padding:0;max-width:96vw;background:#000}
 #viewer img{display:block;max-width:96vw;max-height:88vh}
 #help table{border-collapse:collapse;font-size:.9rem} #help td{padding:.25rem .5rem}
@@ -267,6 +268,7 @@ dialog h2{margin:.1rem 0 .8rem;font-size:1.1rem}
     <button type="button" id="m-imgs">🖼️ Verificar imagens offline</button>
     <button type="button" id="m-contagem">🔢 Comparar catálogo com o Notion</button>
     <button type="button" id="m-notion">⬇️ Importar / atualizar do Notion</button>
+    <button type="button" id="m-reativar" hidden>↩️ Reativar importação do Notion</button>
     <button type="button" id="m-qr">📱 Mostrar QR para configurar outro dispositivo</button>
     <button type="button" id="m-link">🔗 Partilhar ligação de configuração (sem chave)</button>
     <button type="button" id="m-key">🔑 Alterar chave (APP_KEY)</button>
@@ -314,7 +316,7 @@ dialog h2{margin:.1rem 0 .8rem;font-size:1.1rem}
  * Fonte de verdade local: IndexedDB. Servidor: Apps Script → database.json
  * Cada alteração = operação na "outbox"; sync envia ops e recebe deltas.
  * ===================================================================== */
-const APP_VERSION = '1.0.3';
+const APP_VERSION = '1.0.4';
 const DEFAULT_CATS = ['Animais','Bebé','Bebidas e garrafeira','Beleza e Higiene','Bio e Saudável','Casa e Jardim','Charcutaria e Queijos','Congelados','Frutas','Lacticínios e Ovos','Legumes','Limpeza','Mercearia','Padaria e Pastelaria','Peixaria','Take away','Talho'];
 
 /* ---------- utilitários ---------- */
@@ -383,7 +385,8 @@ const S = {
   items: new Map(), cats: DEFAULT_CATS.slice(), rev: 0,
   view: 'compras', sel: null, q: '',
   f: { cat: '', min: '', max: '', sort: 'cat', semStock: false },
-  editing: null, pendingCount: 0
+  editing: null, pendingCount: 0,
+  settings: { importDone: false }   // definições partilhadas, vêm do servidor no sync
 };
 
 /* ---------- regras de preço ---------- */
@@ -516,6 +519,7 @@ async function sync(full = false) {
 
     S.rev = r.rev; await idb.put('meta', r.rev, 'rev');
     if (r.categorias && r.categorias.length) { S.cats = r.categorias; await idb.put('meta', r.categorias, 'cats'); fillCatSelect(); }
+    if (r.settings) await setSettings(r.settings);
     S.pendingCount = rest.length;
     if (r.items.length || r.full) render();
     refreshStatus();
@@ -687,7 +691,7 @@ function renderNow() {
     }
     html += rowHTML(it);
   }
-  if (!arr.length) html = `<p class="empty">${S.items.size === 0 ? 'Sem artigos. Importa do Notion em ⚙ ou cria um novo.' : S.view === 'compras' && !S.q ? 'Nada para comprar 🎉' : 'Sem resultados.'}</p>`;
+  if (!arr.length) html = `<p class="empty">${S.items.size === 0 ? (S.settings.importDone ? 'Sem artigos. Cria um novo com +.' : 'Sem artigos. Importa do Notion em ⚙ ou cria um novo.') : S.view === 'compras' && !S.q ? 'Nada para comprar 🎉' : 'Sem resultados.'}</p>`;
   $('#list').innerHTML = html;
   observeThumbs();
   updateCounters();
@@ -965,7 +969,7 @@ $('#btn-menu').addEventListener('click', async () => {
   const imgKeys = new Set(await idb.keys('imgs'));
   let comFoto = 0, emCache = 0, ativos = 0;
   for (const it of S.items.values()) { if (it.deleted) continue; ativos++; const k = fotoKey(it); if (k) { comFoto++; if (imgKeys.has(k)) emCache++; } }
-  $('#m-info').innerHTML = `Dispositivo: <b>${esc(cfg.device)}</b> · v${APP_VERSION}<br>${ativos} artigos · revisão ${S.rev}${notionInfo()}<br>Imagens offline: ${emCache}/${comFoto}<br>Alterações por enviar: ${S.pendingCount}`;
+  $('#m-info').innerHTML = `Dispositivo: <b>${esc(cfg.device)}</b> · v${APP_VERSION}<br>${ativos} artigos · revisão ${S.rev}${notionInfo()}<br>${S.settings.importDone ? 'Importação do Notion: concluída (só app)<br>' : ''}Imagens offline: ${emCache}/${comFoto}<br>Alterações por enviar: ${S.pendingCount}`;
   $('#menu').showModal();
 });
 $('#m-sync').addEventListener('click', () => { $('#menu').close(); sync(); });
@@ -1009,6 +1013,7 @@ function mostrarContagem(aposImportar = false) {
     else if (dif > 0) html += `<p class="cnt-warn">⚠ Faltam ${dif} artigo${dif === 1 ? '' : 's'} do Notion no catálogo.</p>`;
     else html += `<p class="cnt-warn">⚠ O catálogo tem mais ${-dif} artigo${dif === -1 ? '' : 's'} ligados ao Notion do que o Notion tem. Volta a importar; se persistir, há artigos apagados no Notion que não foram removidos.</p>`;
   }
+  const tudoOk = !!nc && nc.total - c.doNotion === 0;
   if (c.apagadosNaApp.length) {
     const nomes = c.apagadosNaApp.map(it => it.nome || '(sem nome)').sort((a, b) => collator.compare(a, b));
     const um = nomes.length === 1;
@@ -1017,18 +1022,54 @@ function mostrarContagem(aposImportar = false) {
   let dlg = $('#contagem');
   if (!dlg) {
     dlg = Object.assign(document.createElement('dialog'), { id: 'contagem' });
-    dlg.innerHTML = '<h2>Catálogo × Notion</h2><div class="cnt-body" id="contagem-body"></div><div class="stack"><button type="button" id="contagem-imp">⬇️ Importar agora para recontar</button><button type="button" id="contagem-fechar">Fechar</button></div>';
+    dlg.innerHTML = '<h2>Catálogo × Notion</h2><div class="cnt-body" id="contagem-body"></div><div class="cnt-fim" id="contagem-fim" hidden><p><b>Terminaste de carregar artigos no Notion?</b></p><div class="stack"><button type="button" class="primary" id="contagem-sim">Sim, passar a usar só a app</button><small class="cnt-warn" id="contagem-sim-info">Só disponível quando a comparação der ✔. Corrige a diferença e volta a importar.</small><button type="button" id="contagem-nao">Não, ainda vou importar mais</button></div></div><div class="stack"><button type="button" id="contagem-imp">⬇️ Importar agora para recontar</button><button type="button" id="contagem-fechar">Fechar</button></div>';
     document.body.appendChild(dlg);
     $('#contagem-fechar').addEventListener('click', () => dlg.close());
     $('#contagem-imp').addEventListener('click', () => { dlg.close(); $('#m-notion').click(); });
+    $('#contagem-nao').addEventListener('click', () => { dlg.close(); toast('Ok. A importação continua disponível em ⚙.'); });
+    $('#contagem-sim').addEventListener('click', async () => {
+      const b = $('#contagem-sim'); b.disabled = true;
+      try {
+        await marcarImportacao(true);
+        dlg.close();
+        toast('Importação do Notion concluída. A partir de agora usa só a app.', 5000);
+      } catch (e) { b.disabled = false; toast('Não foi possível guardar no servidor: ' + e.message, 6000); }
+    });
   }
   $('#contagem-body').innerHTML = html;
-  $('#contagem-imp').hidden = aposImportar;
+  $('#contagem-imp').hidden = aposImportar || S.settings.importDone;
+  // Depois de cada importação: pergunta se o Notion já pode ser abandonado
+  const fim = $('#contagem-fim');
+  fim.hidden = !aposImportar || S.settings.importDone;
+  $('#contagem-sim').disabled = !tudoOk;
+  $('#contagem-sim-info').hidden = tudoOk;
   dlg.showModal();
 }
 $('#m-contagem').addEventListener('click', () => { $('#menu').close(); mostrarContagem(); });
+/* ---------- marca «importação do Notion concluída» (guardada no servidor) ---------- */
+function applySettingsUI() {
+  const done = !!S.settings.importDone;
+  $('#m-notion').hidden = done;
+  $('#m-reativar').hidden = !done;
+}
+async function setSettings(st) {
+  S.settings = { ...S.settings, ...st };
+  await idb.put('meta', S.settings, 'settings');
+  applySettingsUI();
+}
+async function marcarImportacao(done) {
+  const r = await api('setImportDone', { done, by: cfg.device });
+  await setSettings(r.settings);
+}
+$('#m-reativar').addEventListener('click', async () => {
+  $('#menu').close();
+  if (!confirm('Reativar a importação do Notion?\n\nAtenção: uma nova importação pode substituir na app alterações que entretanto fizeste no Notion e marca como apagados os artigos que já não existam lá.\n\nO botão de importação volta a aparecer nos dois dispositivos.')) return;
+  try { await marcarImportacao(false); toast('Importação do Notion reativada', 4000); }
+  catch (e) { toast('Não foi possível reativar: ' + e.message, 6000); }
+});
 $('#m-notion').addEventListener('click', async () => {
   $('#menu').close();
+  if (S.settings.importDone) return toast('A importação do Notion foi dada como concluída. Usa ⚙ › Reativar importação.', 5000);
   if (!confirm('Importar/atualizar a partir do Notion?\nPode demorar alguns minutos na primeira vez (fotos).')) return;
   const tot = { criados: 0, atualizados: 0, fotos: 0, precos: 0, removidos: 0 };
   let lidosNotion = 0, contouTodos = true;
@@ -1051,7 +1092,10 @@ $('#m-notion').addEventListener('click', async () => {
     if (contouTodos) saveNotionCount(lidosNotion);
     await syncNow();
     mostrarContagem(true);
-  } catch (e) { toast('Erro na importação: ' + e.message, 6000); }
+  } catch (e) {
+    toast('Erro na importação: ' + e.message, 6000);
+    if (/desativada/i.test(e.message)) syncNow();   // outro dispositivo fechou a importação: atualiza a marca
+  }
 });
 // A ligação leva só o URL da API. A chave nunca vai no link: passa-se por outro meio.
 $('#m-link').addEventListener('click', async () => {
@@ -1149,7 +1193,9 @@ function showSetup(pre) {
  * ===================================================================== */
 async function start() {
   $('#app').hidden = false;
-  const [items, rev, cats, outbox] = await Promise.all([idb.all('items'), idb.get('meta', 'rev'), idb.get('meta', 'cats'), idb.all('outbox')]);
+  const [items, rev, cats, outbox, settings] = await Promise.all([idb.all('items'), idb.get('meta', 'rev'), idb.get('meta', 'cats'), idb.all('outbox'), idb.get('meta', 'settings')]);
+  if (settings) S.settings = settings;
+  applySettingsUI();
   items.forEach(it => S.items.set(it.id, it));
   S.rev = rev || 0;
   if (cats && cats.length) S.cats = cats;
