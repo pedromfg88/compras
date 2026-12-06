@@ -58,6 +58,14 @@ kbd{font:11px ui-monospace,monospace;border:1px solid var(--ln);border-bottom-wi
 /* ---------- lista ---------- */
 main{padding:.4rem .6rem 9rem;max-width:1100px}
 .grp{margin:1rem .3rem .35rem;font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+button.grp{display:flex;align-items:center;gap:.45rem;width:calc(100% - .6rem);padding:.45rem .3rem;border:none;border-radius:8px;background:none;text-align:left;font-weight:600}
+button.grp:active{background:var(--pri-soft)}
+.grp .seta{display:inline-block;width:1em;transition:transform .15s}
+.grp[aria-expanded="false"] .seta{transform:rotate(-90deg)}
+.grp .grp-n{margin-left:auto;font-weight:400;text-transform:none;letter-spacing:0}
+.grp.cheio .grp-n{color:var(--pri);font-weight:600}
+.grp-tools{display:flex;justify-content:flex-end;margin:.4rem .3rem 0}
+.grp-tools button{font-size:.82rem;padding:.3em .8em;color:var(--mut)}
 .row{display:flex;align-items:center;gap:.7rem;padding:.5rem .6rem;margin:.25rem 0;background:var(--card);border:1px solid var(--ln);border-radius:var(--r);box-shadow:var(--sh)}
 .row.sel{outline:2px solid var(--pri)}
 .row.incart{opacity:.55}
@@ -70,7 +78,7 @@ main{padding:.4rem .6rem 9rem;max-width:1100px}
 .qty{display:flex;align-items:center;gap:.15rem}
 .qty button{width:2.2rem;height:2.2rem;padding:0;border-radius:50%;font-size:1.1rem}
 .qty span{min-width:2.2rem;text-align:center;font-weight:600}
-.cart{width:2.6rem;height:2.6rem;padding:0;border-radius:50%;font-size:1.2rem;border-width:2px}
+.cart{width:2.6rem;height:2.6rem;padding:0;border-radius:50%;font-size:1.2rem;border-width:2px;border-color:var(--pri);color:color-mix(in srgb,var(--pri) 30%,transparent);font-weight:700}
 .row.incart .cart{background:var(--pri);color:var(--pri-tx);border-color:var(--pri)}
 .empty{text-align:center;color:var(--mut);padding:3rem 1rem}
 
@@ -116,8 +124,16 @@ dialog h2{margin:.1rem 0 .8rem;font-size:1.1rem}
 #viewer{padding:0;max-width:96vw;background:#000}
 #viewer img{display:block;max-width:96vw;max-height:88vh}
 #help table{border-collapse:collapse;font-size:.9rem} #help td{padding:.25rem .5rem}
-#toast{position:fixed;left:50%;bottom:5.5rem;transform:translateX(-50%);z-index:50;background:#222;color:#fff;padding:.55rem .9rem;border-radius:10px;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
-#toast.on{opacity:1}
+#toast{position:fixed;left:50%;bottom:5.5rem;transform:translateX(-50%);z-index:60;display:flex;align-items:flex-start;gap:.6rem;background:var(--card);color:var(--tx);border:1px solid var(--ln);border-left:6px solid var(--mut);padding:.65rem .8rem .65rem .9rem;border-radius:10px;font-size:.95rem;box-shadow:0 6px 24px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .2s;width:max-content;max-width:min(92vw,440px)}
+#toast.on{opacity:1;pointer-events:auto}
+#toast.ok{border-left-color:var(--pri)} #toast.warn{border-left-color:var(--warn)} #toast.err{border-left-color:var(--err)}
+#toast .x{flex:none;border:none;background:none;padding:0 .2rem;font-size:1rem;line-height:1.3;color:var(--mut)}
+#toast .x[hidden]{display:none}
+.mstat{font-size:.88rem;margin:.1rem 0 .2rem;padding:.5rem .7rem;border-radius:8px;border-left:5px solid var(--mut);background:var(--bg)}
+.mstat.ok{border-left-color:var(--pri)} .mstat.warn{border-left-color:var(--warn)} .mstat.err{border-left-color:var(--err)}
+#imgbar{position:sticky;top:var(--top-h);z-index:18;display:flex;flex-direction:column;gap:.3rem;padding:.45rem .8rem;background:var(--pri-soft);color:var(--tx);font-size:.82rem;border-bottom:1px solid var(--ln)}
+#imgbar[hidden]{display:none}
+#imgbar progress{width:100%;height:.45rem;accent-color:var(--pri)}
 #update{position:fixed;top:calc(var(--top-h) + .5rem);left:50%;transform:translateX(-50%);z-index:40;background:var(--pri);color:var(--pri-tx);padding:.5rem .6rem .5rem 1rem;border-radius:999px;display:flex;gap:.6rem;align-items:center;box-shadow:var(--sh)}
 #update button{border:none;border-radius:999px;padding:.3em .8em;background:var(--pri-tx);color:var(--pri);font-weight:600}
 
@@ -194,6 +210,8 @@ dialog h2{margin:.1rem 0 .8rem;font-size:1.1rem}
     <button class="icon" id="btn-menu" aria-label="Definições">⚙</button>
   </header>
 
+  <div id="imgbar" role="status" hidden><span id="imgbar-txt"></span><progress id="imgbar-p" max="1" value="0"></progress></div>
+
   <section class="filtros" id="filtros">
     <select id="f-cat"><option value="">Todas as categorias</option></select>
     <label>€ <input id="f-min" type="number" step="0.01" min="0" inputmode="decimal" placeholder="mín."></label>
@@ -266,6 +284,7 @@ dialog h2{margin:.1rem 0 .8rem;font-size:1.1rem}
   <div class="stack">
     <button type="button" id="m-sync">🔄 Sincronizar agora</button>
     <button type="button" id="m-imgs">🖼️ Verificar imagens offline</button>
+    <p class="mstat" id="m-imgs-st" role="status" hidden></p>
     <button type="button" id="m-contagem">🔢 Comparar catálogo com o Notion</button>
     <button type="button" id="m-notion">⬇️ Importar / atualizar do Notion</button>
     <button type="button" id="m-reativar" hidden>↩️ Reativar importação do Notion</button>
@@ -306,7 +325,7 @@ dialog h2{margin:.1rem 0 .8rem;font-size:1.1rem}
 </dialog>
 
 <dialog id="viewer"><img id="viewer-img" alt=""></dialog>
-<div id="toast" role="status"></div>
+<div id="toast" role="status"><span id="toast-msg"></span><button type="button" class="x" aria-label="Fechar mensagem" hidden>✕</button></div>
 <div id="update" hidden>Nova versão disponível <button type="button">Atualizar</button></div>
 
 <script src="qrcode.js"></script>
@@ -316,7 +335,7 @@ dialog h2{margin:.1rem 0 .8rem;font-size:1.1rem}
  * Fonte de verdade local: IndexedDB. Servidor: Apps Script → database.json
  * Cada alteração = operação na "outbox"; sync envia ops e recebe deltas.
  * ===================================================================== */
-const APP_VERSION = '1.0.6';
+const APP_VERSION = '1.0.7';
 const DEFAULT_CATS = ['Animais','Bebé','Bebidas e garrafeira','Beleza e Higiene','Bio e Saudável','Casa e Jardim','Charcutaria e Queijos','Congelados','Frutas','Lacticínios e Ovos','Legumes','Limpeza','Mercearia','Padaria e Pastelaria','Peixaria','Take away','Talho'];
 
 /* ---------- utilitários ---------- */
@@ -334,7 +353,16 @@ const isDesk = () => matchMedia('(min-width:900px)').matches;
 const collator = new Intl.Collator('pt', { sensitivity: 'base', numeric: true });
 
 let toastT;
-function toast(msg, ms = 2200) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
+/* kind: info | ok | warn | err.  ms = 0 → fica no ecrã até tocares nela. */
+function toast(msg, ms = 2200, kind = 'info') {
+  const t = $('#toast');
+  $('#toast-msg').textContent = msg;
+  t.className = 'on ' + kind;
+  t.querySelector('.x').hidden = ms !== 0;
+  clearTimeout(toastT);
+  if (ms) toastT = setTimeout(hideToast, ms);
+}
+function hideToast() { clearTimeout(toastT); $('#toast').classList.remove('on'); }
 
 /* ---------- IndexedDB ---------- */
 const idb = {
@@ -530,7 +558,7 @@ async function sync(full = false) {
     $('#sync').title = 'Erro: ' + e.message;
     if (isAuthError(e)) {
       $('#sync').title = 'Chave recusada pelo servidor — Menu › Alterar chave';
-      if (!authWarned) { authWarned = true; toast('O servidor recusou a chave. Abre o menu e escolhe "Alterar chave".', 8000); }
+      if (!authWarned) { authWarned = true; toast('O servidor recusou a chave. Abre o menu e escolhe "Alterar chave".', 0, 'err'); }
     }
   } finally {
     syncing = false;
@@ -577,8 +605,14 @@ async function paintThumb(el) {
   if (u) { el.style.backgroundImage = `url("${u}")`; el.textContent = ''; return; }
   if (!key.startsWith('tmp_')) { wanted.add(key); pumpImages(); }
 }
-async function pumpImages(progress) {
-  if (pumping || !navigator.onLine || !cfg) return;
+let pumpP = null;
+function pumpImages(progress) {
+  if (pumpP) return pumpP;                       // já está a correr: quem chama espera pelo mesmo trabalho
+  if (!navigator.onLine || !cfg) return Promise.resolve();
+  pumpP = pumpLoop(progress).finally(() => { pumpP = null; });
+  return pumpP;
+}
+async function pumpLoop(progress) {
   pumping = true;
   let done = 0;
   try {
@@ -596,6 +630,7 @@ async function pumpImages(progress) {
       }
       done += ids.length;
       progress && progress(done);
+      imgJob && imgProgress(ids.length);
     }
   } catch (e) { console.warn('imagens', e); }
   finally { pumping = false; }
@@ -604,10 +639,47 @@ function observeThumbs() { $$('#list .thumb[data-img]').forEach(el => io.observe
 
 /* Mantém TODAS as imagens em cache local: corre após cada sincronização com rede.
  * Descarrega só as que faltam e apaga as que já não pertencem a nenhum artigo. */
-let cacheRunning = false;
-async function syncImageCache() {
-  if (cacheRunning || !navigator.onLine || !cfg) return;
-  cacheRunning = true;
+/* Progresso das imagens: barra no topo + estado no menu. Enquanto descarrega,
+ * pede ao telemóvel para não apagar o ecrã (Screen Wake Lock) — uma PWA não
+ * consegue descarregar com o ecrã bloqueado. Se o ecrã apagar na mesma, retoma
+ * quando a app volta a estar à vista (sync → syncImageCache). */
+let imgJob = null, wakeLock = null;
+const IMGBAR_MIN = 5;                            // abaixo disto não vale a pena mostrar a barra
+async function acquireWake() {
+  if (!('wakeLock' in navigator) || wakeLock || document.visibilityState !== 'visible') return;
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; paintImgJob(); });
+  } catch (e) { wakeLock = null; }
+  paintImgJob();
+}
+function releaseWake() { const w = wakeLock; wakeLock = null; w && w.release().catch(() => {}); }
+function imgProgress(n) { imgJob.done = Math.min(imgJob.total, imgJob.done + n); paintImgJob(); }
+function paintImgJob() {
+  const bar = $('#imgbar');
+  if (!imgJob || imgJob.total < IMGBAR_MIN) { bar.hidden = true; return; }
+  const { done, total } = imgJob;
+  bar.hidden = false;
+  $('#imgbar-p').value = total ? done / total : 0;
+  $('#imgbar-txt').textContent = `A descarregar fotos ${done}/${total} · ` +
+    (wakeLock ? 'o ecrã fica ligado até terminar' : 'mantém a app aberta e o ecrã ligado');
+  menuImgStatus(`A descarregar fotos ${done}/${total}…`);
+}
+function menuImgStatus(txt, kind = '') {
+  const el = $('#m-imgs-st');
+  el.hidden = !txt; el.textContent = txt || ''; el.className = 'mstat ' + kind;
+}
+
+/* Mantém TODAS as imagens em cache local: corre após cada sincronização com rede.
+ * Descarrega só as que faltam e apaga as que já não pertencem a nenhum artigo. */
+let cacheP = null;
+function syncImageCache() {
+  if (cacheP) return cacheP;
+  if (!navigator.onLine || !cfg) return Promise.resolve();
+  cacheP = syncImageCacheRun().finally(() => { cacheP = null; });
+  return cacheP;
+}
+async function syncImageCacheRun() {
   try {
     const have = new Set(await idb.keys('imgs'));
     const used = new Set();
@@ -622,10 +694,13 @@ async function syncImageCache() {
     if (!missing.length) return;
     missing.forEach(k => wanted.add(k));
     const total = missing.length;
+    imgJob = { total, done: 0 };
+    paintImgJob();
+    await acquireWake();
     await pumpImages(d => { if (!syncing) setStatus('busy', `imagens ${Math.min(d, total)}/${total}`); });
     refreshStatus();
   } catch (e) { console.warn('cache imagens', e); }
-  finally { cacheRunning = false; }
+  finally { imgJob = null; releaseWake(); paintImgJob(); if (!$('#m-imgs').disabled) menuImgStatus(''); }
 }
 
 /* =====================================================================
@@ -671,7 +746,7 @@ function rowHTML(it) {
   <div class="info" data-act="edit"><div class="nome">${esc(it.nome || '(sem nome)')}</div>
   <div class="meta">${p != null ? `<b>${eur.format(p)}</b>/${un}${evo}` : '<i>sem preço</i>'} · stock ${fmtN(it.stock)}${cats}</div></div>
   <div class="qty"><button type="button" data-act="dec" aria-label="Menos">−</button><span>${fmtN(it.aComprar)}</span><button type="button" data-act="inc" aria-label="Mais">+</button></div>
-  ${S.view === 'compras' ? `<button type="button" class="cart" data-act="cart" aria-label="No carrinho">${it.noCarrinho ? '✓' : ''}</button>` : ''}
+  ${S.view === 'compras' ? `<button type="button" class="cart" data-act="cart" aria-label="${it.noCarrinho ? 'Tirar do carrinho' : 'Pôr no carrinho'}" aria-pressed="${!!it.noCarrinho}">✓</button>` : ''}
 </div>`;
 }
 
@@ -681,16 +756,50 @@ function render() {
   renderQueued = true;
   requestAnimationFrame(() => { renderQueued = false; renderNow(); });
 }
+/* ---------- categorias recolhíveis ----------
+ * Guardado só neste dispositivo, à parte para cada separador.
+ * Catálogo: abertas por defeito. Compras: fecha sozinha quando todos os artigos
+ * da categoria já estão no carrinho. Uma escolha manual vale enquanto esse
+ * estado ("tudo no carrinho" ou não) não mudar; depois volta o automático. */
+const GRP_KEY = 'compras.grupos';
+let grpState = {};
+try { grpState = JSON.parse(localStorage.getItem(GRP_KEY) || '{}') || {}; } catch (e) {}
+const saveGrp = () => { try { localStorage.setItem(GRP_KEY, JSON.stringify(grpState)); } catch (e) {} };
+const grpCat = it => (it.categorias && it.categorias[0]) || 'Sem categoria';
+const grpCollapsible = () => S.f.sort === 'cat' && !S.q.trim() && !S.f.cat;
+function grpOpen(cat, cheio) {
+  const m = grpState[S.view] && grpState[S.view][cat];
+  const auto = S.view === 'compras' ? !cheio : true;
+  return m && m.cheio === cheio ? m.open : auto;
+}
+function setGrp(cat, open, cheio) {
+  if (!grpState[S.view]) grpState[S.view] = {};
+  grpState[S.view][cat] = { open, cheio };
+}
+
 function renderNow() {
   const arr = visibleItems();
-  let html = '', last = null;
-  for (const it of arr) {
-    if (S.f.sort === 'cat') {
-      const c = (it.categorias && it.categorias[0]) || 'Sem categoria';
-      if (c !== last) { html += `<h3 class="grp">${esc(c)}</h3>`; last = c; }
+  let html = '';
+  if (S.f.sort === 'cat') {
+    const groups = [];
+    for (const it of arr) {
+      const c = grpCat(it), g = groups[groups.length - 1];
+      if (g && g.cat === c) g.items.push(it); else groups.push({ cat: c, items: [it] });
     }
-    html += rowHTML(it);
-  }
+    const coll = grpCollapsible();
+    let anyOpen = false;
+    for (const g of groups) {
+      if (!coll) { html += `<h3 class="grp">${esc(g.cat)}</h3>` + g.items.map(rowHTML).join(''); continue; }
+      const nCart = g.items.filter(i => i.noCarrinho).length, n = g.items.length;
+      const cheio = S.view === 'compras' && nCart === n;
+      const open = grpOpen(g.cat, cheio);
+      if (open) anyOpen = true;
+      const cnt = S.view === 'compras' ? (cheio ? `✓ ${n}/${n}` : `${nCart}/${n} no carrinho`) : n;
+      html += `<button type="button" class="grp${cheio ? ' cheio' : ''}" data-grp="${esc(g.cat)}" data-cheio="${cheio ? 1 : 0}" aria-expanded="${open}"><span class="seta">▾</span>${esc(g.cat)}<span class="grp-n">${cnt}</span></button>`;
+      if (open) html += g.items.map(rowHTML).join('');
+    }
+    if (coll && groups.length > 1) html = `<div class="grp-tools"><button type="button" data-grp-all="${anyOpen ? 'fechar' : 'abrir'}">${anyOpen ? '▸ Recolher tudo' : '▾ Expandir tudo'}</button></div>` + html;
+  } else html = arr.map(rowHTML).join('');
   if (!arr.length) html = `<p class="empty">${S.items.size === 0 ? (S.settings.importDone ? 'Sem artigos. Cria um novo com +.' : 'Sem artigos. Importa do Notion em ⚙ ou cria um novo.') : S.view === 'compras' && !S.q ? 'Nada para comprar 🎉' : 'Sem resultados.'}</p>`;
   $('#list').innerHTML = html;
   observeThumbs();
@@ -742,14 +851,14 @@ async function delItem(id) {
   const it = S.items.get(id); if (!it) return;
   if (!confirm(`Eliminar "${it.nome}"?`)) return;
   await commit(opSet(id, { deleted: true }));
-  toast('Eliminado');
+  toast('Eliminado', 2200, 'ok');
 }
 async function concluirCompras() {
   const list = [...S.items.values()].filter(it => !it.deleted && it.noCarrinho && it.aComprar > 0);
   if (!list.length) return;
   if (!confirm(`Concluir ${list.length} artigo(s)?\nSaem da lista e o stock fica a 0 (revês o stock ao fazer a próxima lista).`)) return;
   await commit(list.map(it => opSet(it.id, { stock: 0, aComprar: 0, noCarrinho: false })));
-  toast('Compras concluídas ✔');
+  toast('Compras concluídas ✔', 3000, 'ok');
 }
 
 async function openViewer(id) {
@@ -821,8 +930,8 @@ async function setEditorImage(file) {
     if (E.newImgURL) URL.revokeObjectURL(E.newImgURL);
     E.newImg = blob; E.rmImg = false; E.newImgURL = URL.createObjectURL(blob);
     showEdImg(E.newImgURL);
-    toast(`Imagem pronta (${Math.round(blob.size / 1024)} KB)`);
-  } catch (e) { toast('Não consegui ler a imagem'); }
+    toast(`Imagem pronta (${Math.round(blob.size / 1024)} KB)`, 2200, 'ok');
+  } catch (e) { toast('Não consegui ler a imagem', 5000, 'err'); }
 }
 
 async function saveEditor() {
@@ -835,7 +944,7 @@ async function saveEditor() {
     notas: form.notas.value.trim(),
     categorias: $$('#ed-cats input:checked').map(i => i.value)
   };
-  if (!vals.nome) { toast('Indica o nome do artigo'); form.nome.focus(); return; }
+  if (!vals.nome) { toast('Indica o nome do artigo', 3000, 'warn'); form.nome.focus(); return; }
   const orig = E.isNew ? {} : (S.items.get(E.draft.id) || {});
   const f = {};
   for (const k in vals) if (JSON.stringify(vals[k]) !== JSON.stringify(orig[k] ?? (k === 'categorias' ? [] : typeof vals[k] === 'number' ? 0 : ''))) f[k] = vals[k];
@@ -855,7 +964,7 @@ async function saveEditor() {
   E.newPrices.forEach(v => ops.push(opPrice(E.draft.id, v)));
   const id = E.draft.id;
   closeEditor();
-  if (ops.length) { await commit(ops); toast('Guardado'); }
+  if (ops.length) { await commit(ops); toast('Guardado', 2200, 'ok'); }
   requestAnimationFrame(() => select(id));
 }
 
@@ -872,7 +981,7 @@ drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
 drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('drag'); const f = [...e.dataTransfer.files].find(f => f.type.startsWith('image/')); f && setEditorImage(f); });
 function addPrice() {
   const v = num($('#ed-preco-novo').value);
-  if (!(v > 0)) { toast('Preço inválido'); return; }
+  if (!(v > 0)) { toast('Preço inválido', 3000, 'warn'); return; }
   S.editing.newPrices.push(v);
   $('#ed-preco-novo').value = '';
   renderEdPrices();
@@ -933,6 +1042,17 @@ document.addEventListener('keydown', e => {
  * LIGAÇÕES DA INTERFACE
  * ===================================================================== */
 $('#list').addEventListener('click', e => {
+  const gb = e.target.closest('[data-grp]');
+  if (gb) {
+    setGrp(gb.dataset.grp, gb.getAttribute('aria-expanded') !== 'true', gb.dataset.cheio === '1');
+    saveGrp(); render(); return;
+  }
+  const ga = e.target.closest('[data-grp-all]');
+  if (ga) {
+    const open = ga.dataset.grpAll === 'abrir';
+    $$('#list [data-grp]').forEach(b => setGrp(b.dataset.grp, open, b.dataset.cheio === '1'));
+    saveGrp(); render(); return;
+  }
   const row = e.target.closest('.row'); if (!row) return;
   const id = row.dataset.id;
   const act = e.target.closest('[data-act]')?.dataset.act;
@@ -970,19 +1090,25 @@ $('#btn-menu').addEventListener('click', async () => {
   let comFoto = 0, emCache = 0, ativos = 0;
   for (const it of S.items.values()) { if (it.deleted) continue; ativos++; const k = fotoKey(it); if (k) { comFoto++; if (imgKeys.has(k)) emCache++; } }
   $('#m-info').innerHTML = `Dispositivo: <b>${esc(cfg.device)}</b> · v${APP_VERSION}<br>${ativos} artigos · revisão ${S.rev}${notionInfo()}<br>${S.settings.importDone ? 'Importação do Notion: concluída (só app)<br>' : ''}Imagens offline: ${emCache}/${comFoto}<br>Alterações por enviar: ${S.pendingCount}`;
+  if (!imgJob && !$('#m-imgs').disabled) menuImgStatus('');
   $('#menu').showModal();
 });
 $('#m-sync').addEventListener('click', () => { $('#menu').close(); sync(); });
 $('#m-full').addEventListener('click', () => { $('#menu').close(); sync(true); });
 $('#m-help').addEventListener('click', () => { $('#menu').close(); $('#help').showModal(); });
 $('#m-imgs').addEventListener('click', async () => {
-  $('#menu').close();
-  if (!navigator.onLine) return toast('Sem rede — tenta quando tiveres ligação');
-  toast('A verificar imagens…');
-  await syncImageCache();
+  const b = $('#m-imgs');
+  if (!navigator.onLine) return menuImgStatus('Sem rede — tenta quando tiveres ligação.', 'warn');
+  b.disabled = true;
+  menuImgStatus('A verificar imagens…');
+  try { await syncImageCache(); } finally { b.disabled = false; }
   const have = new Set(await idb.keys('imgs'));
-  const falta = [...S.items.values()].filter(it => !it.deleted && fotoKey(it) && !have.has(fotoKey(it))).length;
-  toast(falta ? `${falta} imagens não foram descarregadas — tenta de novo` : 'Todas as imagens estão disponíveis offline ✔', 4000);
+  let comFoto = 0, falta = 0;
+  for (const it of S.items.values()) { if (it.deleted || !fotoKey(it)) continue; comFoto++; if (!have.has(fotoKey(it))) falta++; }
+  const [msg, kind] = falta
+    ? [`${falta} de ${comFoto} imagens não foram descarregadas. Tenta de novo.`, 'err']
+    : [`Todas as ${comFoto} imagens estão disponíveis offline ✔`, 'ok'];
+  if ($('#menu').open) menuImgStatus(msg, kind); else toast(msg, 0, kind);
 });
 /* ---------- contagem catálogo × Notion ---------- */
 const NOTION_CNT_KEY = 'compras.notionCount';
@@ -1026,14 +1152,14 @@ function mostrarContagem(aposImportar = false) {
     document.body.appendChild(dlg);
     $('#contagem-fechar').addEventListener('click', () => dlg.close());
     $('#contagem-imp').addEventListener('click', () => { dlg.close(); $('#m-notion').click(); });
-    $('#contagem-nao').addEventListener('click', () => { dlg.close(); toast('Ok. A importação continua disponível em ⚙.'); });
+    $('#contagem-nao').addEventListener('click', () => { dlg.close(); toast('Ok. A importação continua disponível em ⚙.', 4000); });
     $('#contagem-sim').addEventListener('click', async () => {
       const b = $('#contagem-sim'); b.disabled = true;
       try {
         await marcarImportacao(true);
         dlg.close();
-        toast('Importação do Notion concluída. A partir de agora usa só a app.', 5000);
-      } catch (e) { b.disabled = false; toast('Não foi possível guardar no servidor: ' + e.message, 6000); }
+        toast('Importação do Notion concluída. A partir de agora usa só a app.', 0, 'ok');
+      } catch (e) { b.disabled = false; toast('Não foi possível guardar no servidor: ' + e.message, 0, 'err'); }
     });
   }
   $('#contagem-body').innerHTML = html;
@@ -1064,12 +1190,12 @@ async function marcarImportacao(done) {
 $('#m-reativar').addEventListener('click', async () => {
   $('#menu').close();
   if (!confirm('Reativar a importação do Notion?\n\nAtenção: uma nova importação pode substituir na app alterações que entretanto fizeste no Notion e marca como apagados os artigos que já não existam lá.\n\nO botão de importação volta a aparecer nos dois dispositivos.')) return;
-  try { await marcarImportacao(false); toast('Importação do Notion reativada', 4000); }
-  catch (e) { toast('Não foi possível reativar: ' + e.message, 6000); }
+  try { await marcarImportacao(false); toast('Importação do Notion reativada', 4000, 'ok'); }
+  catch (e) { toast('Não foi possível reativar: ' + e.message, 0, 'err'); }
 });
 $('#m-notion').addEventListener('click', async () => {
   $('#menu').close();
-  if (S.settings.importDone) return toast('A importação do Notion foi dada como concluída. Usa ⚙ › Reativar importação.', 5000);
+  if (S.settings.importDone) return toast('A importação do Notion foi dada como concluída. Usa ⚙ › Reativar importação.', 0, 'warn');
   if (!confirm('Importar/atualizar a partir do Notion?\nPode demorar alguns minutos na primeira vez (fotos).')) return;
   const tot = { criados: 0, atualizados: 0, fotos: 0, precos: 0, removidos: 0 };
   let lidosNotion = 0, contouTodos = true;
@@ -1088,12 +1214,12 @@ $('#m-notion').addEventListener('click', async () => {
         toast(`${phase === 'items' ? 'Artigos' : 'Preços'} · lote ${n} · ${tot.criados} novos, ${tot.atualizados} atualizados, ${tot.fotos} fotos, ${tot.precos} preços`, 60000);
       } while (cursor);
     }
-    toast(`Importação concluída: ${tot.criados} novos, ${tot.atualizados} atualizados, ${tot.removidos} removidos, ${tot.fotos} fotos, ${tot.precos} preços`, 6000);
+    toast(`Importação concluída: ${tot.criados} novos, ${tot.atualizados} atualizados, ${tot.removidos} removidos, ${tot.fotos} fotos, ${tot.precos} preços`, 0, 'ok');
     if (contouTodos) saveNotionCount(lidosNotion);
     await syncNow();
     mostrarContagem(true);
   } catch (e) {
-    toast('Erro na importação: ' + e.message, 6000);
+    toast('Erro na importação: ' + e.message, 0, 'err');
     if (/desativada/i.test(e.message)) syncNow();   // outro dispositivo fechou a importação: atualiza a marca
   }
 });
@@ -1103,7 +1229,7 @@ $('#m-link').addEventListener('click', async () => {
   const link = location.origin + location.pathname + '#setup=' + data;
   try {
     if (navigator.share && !isDesk()) await navigator.share({ title: 'Compras', text: 'Configurar a app Compras (a chave envio à parte)', url: link });
-    else { await navigator.clipboard.writeText(link); toast('Ligação copiada (sem a chave) — a chave envia-se à parte', 5000); }
+    else { await navigator.clipboard.writeText(link); toast('Ligação copiada (sem a chave) — a chave envia-se à parte', 5000, 'ok'); }
   } catch (e) { prompt('Copia esta ligação (não inclui a chave):', link); }
 });
 // QR com URL + chave, só no ecrã: a chave não passa por mensagens nem pela área de transferência
@@ -1128,11 +1254,11 @@ $('#m-key').addEventListener('click', async () => {
   try {
     await api('sync', { sinceRev: S.rev || 0, ops: [] });
     saveCfg(cfg); authWarned = false;
-    toast('Chave atualizada');
+    toast('Chave atualizada', 2500, 'ok');
     sync();
   } catch (e) {
     cfg = { ...cfg, key: antiga };
-    toast('Chave não aceite: ' + e.message, 6000);
+    toast('Chave não aceite: ' + e.message, 0, 'err');
   }
 });
 $('#m-export').addEventListener('click', () => {
@@ -1228,7 +1354,8 @@ async function start() {
 
 window.addEventListener('online', () => { refreshStatus(); sync(); pumpImages(); });
 window.addEventListener('offline', () => refreshStatus());
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sync(); if (imgJob) acquireWake(); } });
+$('#toast').addEventListener('click', hideToast);
 
 /* ---------- service worker com aviso de nova versão ---------- */
 if ('serviceWorker' in navigator) {
@@ -1240,7 +1367,7 @@ if ('serviceWorker' in navigator) {
       nw && nw.addEventListener('statechange', () => { if (nw.state === 'installed' && navigator.serviceWorker.controller) show(); });
     });
     $('#update button').addEventListener('click', () => {
-      if (S.editing) return toast('Guarda ou fecha o artigo primeiro');
+      if (S.editing) return toast('Guarda ou fecha o artigo primeiro', 3000, 'warn');
       reg.waiting && reg.waiting.postMessage('SKIP_WAITING');
     });
     setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
