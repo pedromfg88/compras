@@ -335,7 +335,7 @@ dialog h2{margin:.1rem 0 .8rem;font-size:1.1rem}
  * Fonte de verdade local: IndexedDB. Servidor: Apps Script → database.json
  * Cada alteração = operação na "outbox"; sync envia ops e recebe deltas.
  * ===================================================================== */
-const APP_VERSION = '1.0.7';
+const APP_VERSION = '1.0.8';
 const DEFAULT_CATS = ['Animais','Bebé','Bebidas e garrafeira','Beleza e Higiene','Bio e Saudável','Casa e Jardim','Charcutaria e Queijos','Congelados','Frutas','Lacticínios e Ovos','Legumes','Limpeza','Mercearia','Padaria e Pastelaria','Peixaria','Take away','Talho'];
 
 /* ---------- utilitários ---------- */
@@ -431,6 +431,8 @@ const fotoKey = it => (it && it.foto ? (it.foto.fileId || it.foto.pending || nul
  * OPERAÇÕES (mesma lógica do servidor)
  * ===================================================================== */
 const opSet = (id, f) => ({ t: 'upsert', id, f, ts: nowISO() });
+const opPriceFix = (id, pid, v) => ({ t: 'priceFix', id, pid, v: Number(v), ts: nowISO() });
+const opPriceDel = (id, pid) => ({ t: 'priceDel', id, pid, ts: nowISO() });
 const opPrice = (id, v) => ({ t: 'price', id, v: Number(v), pid: uid(), ts: nowISO() });
 
 function applyOp(op) {
@@ -442,10 +444,17 @@ function applyOp(op) {
       if (op.ts >= (it._ts[k] || '')) { it[k] = v; it._ts[k] = op.ts; }
     }
   } else if (op.t === 'price') {
-    if (!it.precos.some(p => p.id === op.pid)) {
+    if (!it.precos.some(p => p.id === op.pid) && !(it.pDel || []).includes(op.pid)) {
       it.precos.push({ id: op.pid, v: op.v, d: op.ts, by: op.by || '' });
       it.precos.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
     }
+  } else if (op.t === 'priceFix') {
+    const p = it.precos.find(p => p.id === op.pid);
+    if (p && op.ts >= (p.ets || '')) { p.v = op.v; p.ets = op.ts; }
+  } else if (op.t === 'priceDel') {
+    it.pDel = it.pDel || [];
+    if (!it.pDel.includes(op.pid)) it.pDel.push(op.pid);
+    it.precos = it.precos.filter(p => p.id !== op.pid);
   }
   if (!it.updatedAt || op.ts > it.updatedAt) it.updatedAt = op.ts;
   delete it._hay;
@@ -882,7 +891,7 @@ async function openEditor(id) {
     id: uid(), nome: '', categorias: S.f.cat ? [S.f.cat] : [], un: 'un', stock: 0,
     aComprar: S.view === 'compras' ? 1 : 0, precos: [], notas: '', foto: null
   };
-  S.editing = { isNew: !it, draft, newImg: null, newImgURL: null, rmImg: false, newPrices: [] };
+  S.editing = { isNew: !it, draft, newImg: null, newImgURL: null, rmImg: false, newPrices: [], pFix: {}, pDel: new Set(), pEdit: null };
   $('#ed-title').textContent = it ? 'Editar artigo' : 'Novo artigo';
   form.nome.value = draft.nome || '';
   form.aComprar.value = draft.aComprar ?? 0;
@@ -905,14 +914,41 @@ async function openEditor(id) {
 
 function renderEdPrices() {
   const E = S.editing;
-  const all = [...(E.draft.precos || []), ...E.newPrices.map(v => ({ v, d: nowISO(), novo: true }))];
+  const saved = (E.draft.precos || []).filter(x => !E.pDel.has(x.id)).map(x => (x.id in E.pFix ? { ...x, v: E.pFix[x.id], edit: true } : x));
+  const all = [...saved, ...E.newPrices.map((v, i) => ({ v, d: nowISO(), novo: true, ni: i }))];
   const tmp = { precos: all, precoBase: E.draft.precoBase };
   const p = precoAtual(tmp), e = evolucao(tmp);
   $('#ed-preco').textContent = p != null ? eur.format(p) : '—';
   $('#ed-evo').innerHTML = e == null ? '' : `<span class="evo ${e > 0 ? 'up' : 'down'}">${e > 0 ? '▲' : '▼'}${Math.abs(e * 100).toFixed(1)}%</span>`;
-  $('#ed-hist').innerHTML = all.slice().reverse().slice(0, 30).map(x =>
-    `<li>${eur.format(x.v)} — ${x.novo ? '<b>novo</b>' : new Date(x.d).toLocaleDateString('pt-PT')}</li>`).join('');
+  const key = x => x.novo ? 'n' + x.ni : x.id;
+  $('#ed-hist').innerHTML = all.slice().reverse().slice(0, 30).map(x => {
+    const k = key(x);
+    const lbl = x.novo ? '<b>novo</b>' : new Date(x.d).toLocaleDateString('pt-PT') + (x.edit ? ' <i>(corrigido)</i>' : '');
+    if (E.pEdit === k) return `<li><input type="number" step="0.01" min="0" inputmode="decimal" class="pe-in" value="${x.v}" style="width:6rem"> <button type="button" data-pe-ok="${k}">OK</button> <button type="button" data-pe-cancel>✕</button></li>`;
+    return `<li>${eur.format(x.v)} — ${lbl} <button type="button" data-pe="${k}" title="Corrigir" aria-label="Corrigir preço">✎</button> <button type="button" data-pd="${k}" title="Apagar" aria-label="Apagar preço">🗑</button></li>`;
+  }).join('');
+  const inp = $('#ed-hist .pe-in'); if (inp) { inp.focus(); inp.select(); }
 }
+$('#ed-hist').addEventListener('click', e => {
+  const E = S.editing, b = e.target.closest('button'); if (!E || !b) return;
+  const isNew = k => k[0] === 'n';
+  if (b.dataset.pe) E.pEdit = b.dataset.pe;
+  else if ('peCancel' in b.dataset) E.pEdit = null;
+  else if (b.dataset.peOk) {
+    const k = b.dataset.peOk, v = num($('#ed-hist .pe-in').value);
+    if (!(v > 0)) { toast('Preço inválido', 3000, 'warn'); return; }
+    if (isNew(k)) E.newPrices[+k.slice(1)] = v; else E.pFix[k] = v;
+    E.pEdit = null;
+  } else if (b.dataset.pd) {
+    const k = b.dataset.pd;
+    if (isNew(k)) E.newPrices.splice(+k.slice(1), 1); else { E.pDel.add(k); delete E.pFix[k]; }
+    E.pEdit = null;
+  } else return;
+  renderEdPrices();
+});
+$('#ed-hist').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.classList.contains('pe-in')) { e.preventDefault(); e.stopPropagation(); $('#ed-hist [data-pe-ok]').click(); }
+});
 
 function closeEditor() {
   const E = S.editing;
@@ -961,6 +997,8 @@ async function saveEditor() {
 
   const ops = [];
   if (Object.keys(f).length) ops.push(opSet(E.draft.id, f));
+  Object.entries(E.pFix).forEach(([pid, v]) => { if (!E.pDel.has(pid)) ops.push(opPriceFix(E.draft.id, pid, v)); });
+  E.pDel.forEach(pid => ops.push(opPriceDel(E.draft.id, pid)));
   E.newPrices.forEach(v => ops.push(opPrice(E.draft.id, v)));
   const id = E.draft.id;
   closeEditor();

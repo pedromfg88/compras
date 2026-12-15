@@ -125,6 +125,8 @@ function setImportDone_(req) {
  * Operações (idempotentes — reenviar a mesma op não estraga nada):
  *  {t:'upsert', id, f:{campo:valor}, ts, by}  → last-write-wins POR CAMPO
  *  {t:'price',  id, v, pid, ts, by}           → acrescenta ao histórico (sem conflitos)
+ *  {t:'priceFix', id, pid, v, ts}             → corrige o valor de um preço já registado
+ *  {t:'priceDel', id, pid, ts}                → apaga um preço (guarda pid em pDel para não ressuscitar)
  */
 function applyOp_(db, op) {
   if (!op || !op.id || !op.ts) return false;
@@ -146,9 +148,20 @@ function applyOp_(db, op) {
     });
   } else if (op.t === 'price') {
     const v = Number(op.v);
-    if (!isNaN(v) && !it.precos.some(p => p.id === op.pid)) {
+    if (!isNaN(v) && !it.precos.some(p => p.id === op.pid) && (it.pDel || []).indexOf(op.pid) < 0) {
       it.precos.push({ id: op.pid, v: v, d: op.ts, by: op.by || '' });
       it.precos.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+      touched = true;
+    }
+  } else if (op.t === 'priceFix') {
+    const p = it.precos.filter(p => p.id === op.pid)[0];
+    const v = Number(op.v);
+    if (p && !isNaN(v) && op.ts >= (p.ets || '') && p.v !== v) { p.v = v; p.ets = op.ts; touched = true; }
+  } else if (op.t === 'priceDel') {
+    if (!it.pDel) it.pDel = [];
+    if (it.pDel.indexOf(op.pid) < 0) {
+      it.pDel.push(op.pid);
+      it.precos = it.precos.filter(p => p.id !== op.pid);
       touched = true;
     }
   }
