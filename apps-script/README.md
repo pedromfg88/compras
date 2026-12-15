@@ -9,6 +9,9 @@ script.google.com através do [clasp](https://github.com/google/clasp) (testado 
 > (`PropertiesService.getScriptProperties()`). Corre `./verificar-segredos.sh`
 > antes de cada commit.
 
+> **Publicação automática:** ver [PUBLICACAO-AUTOMATICA.md](PUBLICACAO-AUTOMATICA.md).
+> Depois de configurada, `clasp push`/`redeploy` à mão deixam de ser necessários.
+
 ## Estrutura
 
 ```
