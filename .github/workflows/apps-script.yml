@@ -1,0 +1,73 @@
+name: Publicar Apps Script
+
+# Republica o backend (apps-script/src) na implementação EXISTENTE do Web App,
+# para o URL não mudar. Nunca cria uma implementação nova.
+# Configuração (uma vez): apps-script/PUBLICACAO-AUTOMATICA.md
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps-script/src/**'
+  workflow_dispatch: {}   # botão «Run workflow» no separador Actions
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-script-publicar
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+      APPS_SCRIPT_ID: ${{ secrets.APPS_SCRIPT_ID }}
+      APPS_SCRIPT_DEPLOYMENT_ID: ${{ secrets.APPS_SCRIPT_DEPLOYMENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verificar que os segredos existem
+        run: |
+          falta=0
+          for v in CLASPRC_JSON APPS_SCRIPT_ID APPS_SCRIPT_DEPLOYMENT_ID; do
+            if [ -z "${!v}" ]; then echo "::error::Falta o segredo $v (ver apps-script/PUBLICACAO-AUTOMATICA.md)"; falta=1; fi
+          done
+          exit $falta
+
+      - name: Procurar segredos no código
+        run: ./apps-script/verificar-segredos.sh
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Instalar clasp
+        run: npm install -g @google/clasp@3.4.1
+
+      - name: Preparar credenciais (ficam só nesta máquina temporária)
+        run: |
+          umask 077
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          printf '{"scriptId":"%s","rootDir":"src"}' "$APPS_SCRIPT_ID" > apps-script/.clasp.json
+
+      - name: Enviar código (clasp push)
+        working-directory: apps-script
+        run: clasp push --force
+
+      - name: Republicar na implementação existente (clasp redeploy)
+        working-directory: apps-script
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+        run: clasp redeploy "$APPS_SCRIPT_DEPLOYMENT_ID" -d "GitHub ${COMMIT_SHA:0:7}"
+
+      - name: Mostrar implementações
+        if: always()
+        working-directory: apps-script
+        run: clasp deployments || true
+
+      - name: Apagar credenciais
+        if: always()
+        run: rm -f "$HOME/.clasprc.json" apps-script/.clasp.json
